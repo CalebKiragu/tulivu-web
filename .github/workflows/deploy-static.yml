@@ -11,6 +11,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ secrets.LIGHTSAIL_SSH_KEY != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
