@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell, ScrollToTop } from "@/components/app-shell";
 import { Button, PageSkeleton } from "@/components/ui";
 import { ApiClientError } from "@/lib/api";
@@ -31,10 +31,12 @@ function RouteFallback() {
 }
 
 function RequireWorkspace() {
+  const location = useLocation();
   const auth = useAuth();
   if (auth.isPending) return <RouteFallback />;
   if (auth.error instanceof ApiClientError && auth.error.status === 401) {
-    return <Navigate to="/auth" replace />;
+    const returnTo = location.pathname + location.search + location.hash;
+    return <Navigate to={`/auth?${new URLSearchParams({ returnTo })}`} replace />;
   }
   if (!auth.data) {
     return (

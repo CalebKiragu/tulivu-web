@@ -21,11 +21,16 @@ export default function AuthPage() {
   const config = useConfig();
   const pending = login.isPending || register.isPending;
   const error = login.error ?? register.error;
+  const requestedPath = searchParams.get("returnTo");
+  const candidate = requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
+    ? new URL(requestedPath, window.location.origin) : null;
+  const returnTo = candidate?.origin === window.location.origin && (candidate.pathname === "/app" || candidate.pathname.startsWith("/app/"))
+    ? candidate.pathname + candidate.search + candidate.hash : "/app/overview";
   const googleEnabled = Boolean(config.data?.config?.googleAuthEnabled);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const onSuccess = () => navigate("/app/overview", { replace: true });
+    const onSuccess = () => navigate(returnTo, { replace: true });
     if (mode === "login") login.mutate(loginForm, { onSuccess });
     else register.mutate(registerForm, { onSuccess });
   };
@@ -127,7 +132,7 @@ export default function AuthPage() {
                 </div>
                 <div className="flex items-center justify-center gap-3">
                   <a
-                    href={apiUrl("/api/auth/google")}
+                    href={apiUrl(`/api/auth/google?${new URLSearchParams({ returnTo })}`)}
                     aria-label="Continue with Google"
                     className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-paper text-forest shadow-soft transition hover:-translate-y-0.5 hover:border-forest/40 hover:bg-ivory"
                   >
