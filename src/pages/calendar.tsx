@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/page-header";
-import { Card, Button, Badge } from "@/components/ui";
+import { Card, PageSkeleton, Button, Badge } from "@/components/ui";
 import {
   useBusinesses,
   useCalendar,
@@ -32,6 +32,8 @@ export default function CalendarPage() {
   }, [businesses.data, businessId]);
 
   const items = cal.data?.items ?? [];
+
+  if (businesses.isPending || cal.isPending || staff.isPending || services.isPending || customers.isPending) return <PageSkeleton />;
 
   return (
     <div className="space-y-6">

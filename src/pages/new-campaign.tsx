@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/page-header";
 import {
   Badge,
   Button,
+  PageSkeleton,
   Callout,
   Card,
   Checkbox,
@@ -172,7 +173,7 @@ export default function NewCampaignPage() {
     }
   }
 
-  if (businesses.isLoading) return null;
+  if (businesses.isLoading) return <PageSkeleton />;
 
   if (!businesses.isLoading && (businesses.data?.businesses.length ?? 0) === 0) {
     return (
@@ -623,10 +624,9 @@ export default function NewCampaignPage() {
           </Callout>
 
           <div className="rounded-xl border border-line bg-[#fffdf8] px-4 py-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Demo boundary</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Ad account setup</p>
             <p className="mt-1.5 text-[10px] leading-4 text-muted">
-              No live ad account is connected. Even after approval, execution creates simulated paused resources and
-              labels them clearly.
+              Export the approved campaign package to finish setup in the ad platform.
             </p>
           </div>
         </div>

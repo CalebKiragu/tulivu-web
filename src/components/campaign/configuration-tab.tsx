@@ -134,8 +134,7 @@ export function ConfigurationTab({
               {draft.requiredIntegrations.length === 0 ? (
                 <div className="mt-3">
                   <Callout tone="success" icon={<ShieldCheck className="h-4 w-4" aria-hidden />}>
-                    Nothing else is required for this demo configuration. Live publishing would need the
-                    integrations listed by the ad platform adapter.
+                    Review your ad account’s tracking and permissions before launch.
                   </Callout>
                 </div>
               ) : (
@@ -152,8 +151,7 @@ export function ConfigurationTab({
                     ))}
                   </div>
                   <p className="text-[10px] leading-4 text-muted">
-                    These are recorded as requirements, not assumed to be connected. This demo never contacts a live
-                    advertising account.
+                    Verify these launch requirements in your advertising account.
                   </p>
                 </div>
               )}
@@ -310,7 +308,7 @@ export function ConfigurationTab({
                     <p className="mt-1 text-[11px] text-ink">
                       {preview.estimatedReach
                         ? `${preview.estimatedReach.min.toLocaleString()} – ${preview.estimatedReach.max.toLocaleString()}`
-                        : "Not estimated in demo"}
+                        : "Estimate unavailable"}
                     </p>
                   </div>
                   <div>
@@ -318,7 +316,7 @@ export function ConfigurationTab({
                     <p className="mt-1 text-[11px] text-ink">
                       {preview.estimatedDailySpend
                         ? formatMoney(preview.estimatedDailySpend.amount, preview.estimatedDailySpend.currency)
-                        : "Not estimated in demo"}
+                        : "Estimate unavailable"}
                     </p>
                   </div>
                 </div>

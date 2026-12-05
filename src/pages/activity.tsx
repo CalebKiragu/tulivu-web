@@ -68,7 +68,7 @@ export default function ActivityPage() {
             The record, <span className="italic text-leaf">unabridged.</span>
           </>
         }
-        description="Every agent step, human decision, edit and simulated operation is written to an append-only audit trail. This is the same record the approval gate relies on."
+        description="Track campaign preparation, edits and approvals in the workspace audit trail."
         actions={
           <Button variant="secondary" onClick={() => void activity.refetch()} loading={activity.isFetching}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden />

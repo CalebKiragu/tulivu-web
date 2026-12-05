@@ -385,7 +385,7 @@ export default function CampaignDetailPage() {
           {
             label: "Planned budget",
             value: formatMoney(detail.campaign.budgetAmount, detail.campaign.budgetCurrency),
-            hint: "Planning figure. No live spend occurs in this demo.",
+            hint: "Estimated campaign budget.",
             icon: <Wallet className="h-4 w-4" aria-hidden />,
           },
           {
@@ -413,8 +413,8 @@ export default function CampaignDetailPage() {
       <WorkflowRail detail={detail} connected={connected} onSelectTab={selectTab} />
 
       {published ? (
-        <Callout tone="success" icon={<ShieldCheck className="h-4 w-4" aria-hidden />} title="Simulated launch only">
-          Paused demo resources exist for this version. No live Meta or Google ads, spend or audiences were touched.
+        <Callout tone="success" icon={<ShieldCheck className="h-4 w-4" aria-hidden />} title="Launch preview recorded">
+          This version has a launch preview.
           Update the brief to begin a new version.
         </Callout>
       ) : null}
@@ -473,6 +473,7 @@ export default function CampaignDetailPage() {
               detail={detail}
               qualityStale={qualityStale}
               onOpenQuality={() => selectTab("quality")}
+              onExport={() => setExportOpen(true)}
             />
           ) : null}
         </div>

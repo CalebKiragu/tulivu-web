@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Wordmark } from "@/components/brand";
 import { Button, Card, Field, Input } from "@/components/ui";
 import { useConfig, useLogin, useRegister } from "@/lib/queries";
@@ -12,7 +12,8 @@ const emptyRegister = { email: "", password: "", displayName: "", organizationNa
 
 export default function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<Mode>("login");
+  const [searchParams] = useSearchParams();
+  const [mode, setMode] = useState<Mode>(searchParams.get("mode") === "register" ? "register" : "login");
   const [loginForm, setLoginForm] = useState(emptyLogin);
   const [registerForm, setRegisterForm] = useState(emptyRegister);
   const login = useLogin();
@@ -24,12 +25,9 @@ export default function AuthPage() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (mode === "login") {
-      await login.mutateAsync(loginForm);
-    } else {
-      await register.mutateAsync(registerForm);
-    }
-    navigate("/app/overview", { replace: true });
+    const onSuccess = () => navigate("/app/overview", { replace: true });
+    if (mode === "login") login.mutate(loginForm, { onSuccess });
+    else register.mutate(registerForm, { onSuccess });
   };
 
   return (

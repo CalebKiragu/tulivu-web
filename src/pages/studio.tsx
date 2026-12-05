@@ -93,7 +93,7 @@ export default function StudioPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "Assets", value: counts.all ?? 0, detail: "In this demo workspace", icon: <ImageIcon className="h-4 w-4" aria-hidden /> },
+          { label: "Assets", value: counts.all ?? 0, detail: "In your workspace", icon: <ImageIcon className="h-4 w-4" aria-hidden /> },
           { label: "Templates", value: counts.template ?? 0, detail: "Deterministic SVG layouts", icon: <LayoutTemplate className="h-4 w-4" aria-hidden /> },
           { label: "Generated", value: counts.generated ?? 0, detail: "Optional image-provider output", icon: <Sparkles className="h-4 w-4" aria-hidden /> },
           { label: "Copy files", value: counts.copy ?? 0, detail: "Editable text exports", icon: <FileText className="h-4 w-4" aria-hidden /> },

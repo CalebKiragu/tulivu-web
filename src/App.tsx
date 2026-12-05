@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AppShell, ScrollToTop } from "@/components/app-shell";
-import { Wordmark } from "@/components/brand";
-import { useAuth, useConfig } from "@/lib/queries";
+import { Button, PageSkeleton } from "@/components/ui";
+import { ApiClientError } from "@/lib/api";
+import { useAuth } from "@/lib/queries";
 
 const LandingPage = lazy(() => import("@/pages/landing"));
 const AuthPage = lazy(() => import("@/pages/auth"));
@@ -23,42 +24,51 @@ const NotFoundPage = lazy(() => import("@/pages/not-found"));
 
 function RouteFallback() {
   return (
-    <div className="grid min-h-[60vh] place-items-center" role="status" aria-live="polite">
-      <div className="flex flex-col items-center gap-4 text-[var(--muted)]">
-        <Wordmark />
-        <span className="text-sm">Opening the workspace…</span>
-      </div>
+    <div className="mx-auto min-h-[60vh] max-w-6xl px-4 py-12 sm:px-6">
+      <PageSkeleton />
     </div>
   );
 }
 
+function RequireWorkspace() {
+  const auth = useAuth();
+  if (auth.isPending) return <RouteFallback />;
+  if (auth.error instanceof ApiClientError && auth.error.status === 401) {
+    return <Navigate to="/auth" replace />;
+  }
+  if (!auth.data) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4 px-4 py-16">
+        <h1 className="text-2xl text-forest">The workspace could not load</h1>
+        <Button onClick={() => void auth.refetch()}>Try again</Button>
+      </div>
+    );
+  }
+  return <Outlet />;
+}
+
 function WorkspaceRoutes() {
-  const config = useConfig();
-  const authRequired = config.data?.config?.authMode === "required";
-  const auth = useAuth(authRequired);
-
-  if (authRequired && (config.isLoading || auth.isLoading)) return <RouteFallback />;
-  if (authRequired && !auth.data) return <Navigate to="/auth" replace />;
-
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/auth" element={<AuthPage />} />
-      <Route path="/app" element={<AppShell />}>
-        <Route index element={<Navigate to="/app/overview" replace />} />
-        <Route path="overview" element={<OverviewPage />} />
-        <Route path="businesses" element={<BusinessesPage />} />
-        <Route path="campaigns" element={<CampaignsPage />} />
-        <Route path="campaigns/new" element={<NewCampaignPage />} />
-        <Route path="campaigns/:campaignId" element={<CampaignDetailPage />} />
-        <Route path="studio" element={<StudioPage />} />
-        <Route path="calendar" element={<CalendarPage />} />
-        <Route path="bookings" element={<BookingsPage />} />
-        <Route path="customers" element={<CustomersPage />} />
-        <Route path="services" element={<ServicesPage />} />
-        <Route path="team" element={<TeamPage />} />
-        <Route path="activity" element={<ActivityPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+      <Route element={<RequireWorkspace />}>
+        <Route path="/app" element={<AppShell />}>
+          <Route index element={<Navigate to="/app/overview" replace />} />
+          <Route path="overview" element={<OverviewPage />} />
+          <Route path="businesses" element={<BusinessesPage />} />
+          <Route path="campaigns" element={<CampaignsPage />} />
+          <Route path="campaigns/new" element={<NewCampaignPage />} />
+          <Route path="campaigns/:campaignId" element={<CampaignDetailPage />} />
+          <Route path="studio" element={<StudioPage />} />
+          <Route path="calendar" element={<CalendarPage />} />
+          <Route path="bookings" element={<BookingsPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="services" element={<ServicesPage />} />
+          <Route path="team" element={<TeamPage />} />
+          <Route path="activity" element={<ActivityPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

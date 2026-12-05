@@ -59,7 +59,7 @@ export default function OverviewPage() {
     return (
       <EmptyState
         title="The workspace did not load"
-        description="The demo session could not be reached. Check that the API server is running, then retry."
+        description="The workspace could not be reached. Try again."
         action={
           <button type="button" onClick={() => void overview.refetch()} className={buttonClass()}>
             Try again
@@ -83,7 +83,7 @@ export default function OverviewPage() {
             <span className="italic text-leaf">a decision.</span>
           </>
         }
-        description="A private, seeded workspace. Run the agent, inspect the work, and take a campaign as far as a clearly labelled simulated launch."
+        description="Manage your business profiles, campaign plans and creative assets."
         actions={
           <>
             <Link to="/app/campaigns" className={buttonClass({ variant: "secondary" })}>
@@ -126,9 +126,9 @@ export default function OverviewPage() {
           icon={<ShieldCheck className="h-4 w-4" aria-hidden />}
         />
         <MetricCard
-          label="Simulated launches"
+          label="Launch previews"
           value={String(metrics.simulatedLaunches)}
-          detail="Demo resources only. No live ads exist."
+          detail="Previously prepared launch previews."
           icon={<Rocket className="h-4 w-4" aria-hidden />}
         />
         <MetricCard
@@ -304,7 +304,7 @@ export default function OverviewPage() {
             <div className="mt-4 flex items-start gap-2 rounded-lg bg-forest/[0.04] px-3 py-2.5">
               <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-deep" aria-hidden />
               <p className="text-[10px] leading-4 text-muted">
-                Mock providers are first-class here. Nothing in this workspace contacts a paid model or an ad platform.
+                Provider availability is shown in workspace settings.
               </p>
             </div>
 
@@ -322,9 +322,9 @@ export default function OverviewPage() {
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
           </span>
           <div>
-            <p className="text-xs font-semibold text-forest">The launch boundary</p>
+            <p className="text-xs font-semibold text-forest">Campaign handoff</p>
             <p className="mt-0.5 text-[10px] text-muted">
-              Execution creates paused demo resources. No real Meta or Google campaign is ever published here.
+              Export an approved package to finish setup in your ad platform.
             </p>
           </div>
         </div>

@@ -8,7 +8,7 @@ import {
   Fingerprint,
   FlaskConical,
   LockKeyhole,
-  Play,
+  Download,
   Rocket,
   ShieldCheck,
   Sparkles,
@@ -25,7 +25,7 @@ import {
 } from "@tulivu/shared";
 import { artifactContent } from "./artifact-panel";
 import { apiErrorMessage } from "@/lib/api";
-import { useApprove, useExecute } from "@/lib/queries";
+import { useApprove } from "@/lib/queries";
 import { useToast } from "@/components/toast";
 import {
   Badge,
@@ -34,7 +34,6 @@ import {
   Card,
   Checkbox,
   Field,
-  Modal,
   SectionLabel,
   StatusBadge,
   Textarea,
@@ -52,21 +51,21 @@ export function ApprovalTab({
   detail,
   qualityStale,
   onOpenQuality,
+  onExport,
 }: {
   detail: CampaignDetail;
   qualityStale: boolean;
   onOpenQuality: () => void;
+  onExport: () => void;
 }) {
   const campaignId = detail.campaign.id;
   const currentVersion = detail.campaign.currentVersion;
   const quality = artifactContent<QualityReport>(detail, "quality");
   const draft = artifactContent<CampaignDraft>(detail, "draft");
   const approve = useApprove(campaignId);
-  const execute = useExecute(campaignId);
   const { push } = useToast();
   const [acknowledged, setAcknowledged] = useState(false);
   const [note, setNote] = useState("");
-  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const activeApproval = detail.approvals.find(
     (approval) => approval.status === "active" && approval.campaignVersion === currentVersion,
@@ -99,40 +98,12 @@ export function ApprovalTab({
       });
       push({
         title: `Version ${currentVersion} approved`,
-        description: "The exact package is approved. Demo execution is a separate action.",
+        description: "The approved package is ready to export.",
         tone: "success",
       });
       setNote("");
     } catch (error) {
       push({ title: "Approval was not recorded", description: apiErrorMessage(error), tone: "error" });
-    }
-  }
-
-  async function onExecute() {
-    try {
-      const result = await execute.mutateAsync(currentVersion);
-      setConfirmOpen(false);
-      if (result.execution.status === "already_executed") {
-        push({
-          title: "Already executed",
-          description: result.execution.message,
-          tone: "info",
-        });
-      } else if (result.execution.status === "partial_failure") {
-        push({
-          title: "Some demo channels failed",
-          description: "Successful channels were kept. Re-running will not duplicate them.",
-          tone: "error",
-        });
-      } else {
-        push({
-          title: "Simulated launch complete",
-          description: "Paused demo resources were created. No real ad account was contacted.",
-          tone: "success",
-        });
-      }
-    } catch (error) {
-      push({ title: "Demo execution failed", description: apiErrorMessage(error), tone: "error" });
     }
   }
 
@@ -163,7 +134,7 @@ export function ApprovalTab({
             {[
               { label: "Review the package", done: Boolean(quality) && !qualityStale },
               { label: "Approve this version", done: Boolean(activeApproval) || published },
-              { label: "Create demo resources", done: published },
+              { label: "Export for launch", done: published },
             ].map((step, index) => (
               <li key={step.label} className="flex items-center gap-2 text-[10px] font-semibold">
                 <span
@@ -267,7 +238,7 @@ export function ApprovalTab({
             <SectionLabel>Decision</SectionLabel>
             <p className="mt-1 text-[11px] text-muted">
               {published
-                ? "This version already has simulated resources."
+                ? "This version has a prior launch preview."
                 : activeApproval
                   ? "The exact version is approved."
                   : "Approve one exact version, or keep refining the work."}
@@ -276,15 +247,15 @@ export function ApprovalTab({
 
           <div className="space-y-4 p-5">
             {published ? (
-              <Callout tone="success" icon={<Rocket className="h-4 w-4" aria-hidden />} title="Simulated launch complete">
-                Paused demo resources exist for version {currentVersion}. No real Meta or Google account was contacted.
-                Update the brief to start a new version.
+              <Callout tone="success" icon={<Rocket className="h-4 w-4" aria-hidden />} title="Launch preview complete">
+                A launch preview was created for version {currentVersion}. You can still export this package.
+                <Button variant="secondary" className="mt-3" onClick={onExport}>Export package</Button>
               </Callout>
             ) : activeApproval ? (
               <>
                 <Callout tone="success" icon={<ShieldCheck className="h-4 w-4" aria-hidden />} title="Approved">
                   Approved {formatDate(activeApproval.approvedAt, "datetime")} for version{" "}
-                  {activeApproval.campaignVersion}. Demo execution will use this exact package.
+                  {activeApproval.campaignVersion}. The export contains this approved version.
                 </Callout>
                 <div className="rounded-xl border border-line bg-paper/60 p-3.5">
                   <div className="flex items-center gap-2 text-forest">
@@ -296,12 +267,12 @@ export function ApprovalTab({
                     immediately before execution.
                   </p>
                 </div>
-                <Button className="w-full" onClick={() => setConfirmOpen(true)} loading={execute.isPending}>
-                  <Play className="h-3.5 w-3.5" aria-hidden />
-                  Create paused demo resources
+                <Button className="w-full" onClick={onExport}>
+                  <Download className="h-3.5 w-3.5" aria-hidden />
+                  Export campaign package
                 </Button>
-                <p className="text-center text-[9px] leading-4 text-muted">
-                  Demo adapter only. No credentials, spend or live ads.
+                <p className="text-center text-[10px] leading-4 text-muted">
+                  Use the approved package to finish setup in Meta Ads Manager or Google Ads.
                 </p>
               </>
             ) : (
@@ -451,10 +422,9 @@ export function ApprovalTab({
             <Sparkles className="h-4 w-4" aria-hidden />
           </span>
           <div>
-            <p className="text-xs font-semibold text-forest">This demo never publishes live ads</p>
+            <p className="text-xs font-semibold text-forest">Ad account setup</p>
             <p className="text-[10px] leading-4 text-muted">
-              Execution creates paused records in a demo adapter. No Meta or Google account, spend or audience is
-              touched. Live publishing requires separate accounts, permissions and review.
+              Live publishing requires a connected ad account. You can export the package for manual setup.
             </p>
           </div>
         </div>
@@ -465,37 +435,7 @@ export function ApprovalTab({
         ) : null}
       </Card>
 
-      <Modal
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        title="Create paused demo resources?"
-        description="This runs the demo ad adapter for the approved version. Nothing is sent to Meta or Google."
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmOpen(false)} disabled={execute.isPending}>
-              Cancel
-            </Button>
-            <Button onClick={onExecute} loading={execute.isPending}>
-              <Play className="h-3.5 w-3.5" aria-hidden />
-              Create demo resources
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <Callout tone="info" icon={<FlaskConical className="h-4 w-4" aria-hidden />}>
-            The demo adapter returns deterministic, paused records. They are idempotent per campaign version and
-            channel, so a retry will not create duplicates.
-          </Callout>
-          <ul className="space-y-1.5 text-[11px] leading-5 text-muted">
-            <li>Campaign version: {currentVersion}</li>
-            <li>Channels: {detail.campaign.channels.map(channelLabel).join(", ")}</li>
-            <li>Approval: {activeApproval ? "Active" : "Missing"}</li>
-            <li>Live credentials required: none, because nothing leaves this demo.</li>
-          </ul>
-        </div>
-      </Modal>
+
     </div>
   );
 }

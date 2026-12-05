@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/page-header";
-import { Card, Button, Input } from "@/components/ui";
+import { Card, PageSkeleton, Button, Input } from "@/components/ui";
 import { useBusinesses, useStaff, useCreateStaff, useHours, useSaveHours } from "@/lib/queries";
 import type { OpsHours, OpsStaff } from "@/lib/api";
 
@@ -53,6 +53,8 @@ export default function TeamPage() {
   }, [hours.data]);
 
   const staffRows = (staff.data?.staff ?? []) as OpsStaff[];
+
+  if (businesses.isPending || staff.isPending || hours.isPending) return <PageSkeleton />;
 
   return (
     <div className="space-y-6">

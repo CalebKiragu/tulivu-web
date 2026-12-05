@@ -481,8 +481,7 @@ export default function BusinessesPage() {
       />
 
       <Callout tone="info" icon={<Sparkles className="h-4 w-4 text-gold-deep" aria-hidden />}>
-        Each demo visitor gets an isolated workspace. Business profiles created here are private to this session and are
-        used to ground every campaign artifact.
+        Your business profile gives Tulivu the context it needs to prepare your campaigns.
       </Callout>
 
       {businesses.isError ? (
@@ -498,7 +497,7 @@ export default function BusinessesPage() {
           <EmptyState
             icon={<Building2 className="h-5 w-5" aria-hidden />}
             title="Add the first business"
-            description="Start with the facts: what it does, who it serves and how it sounds. The demo workspace usually includes one sample profile."
+            description="Start with the facts: what it does, who it serves and how it sounds."
             action={<Button onClick={openCreate}>Add business</Button>}
           />
         </Card>

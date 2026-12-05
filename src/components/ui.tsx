@@ -176,7 +176,7 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
       needs_review: { label: "Needs review", tone: "attention" },
       approved: { label: "Approved", tone: "success" },
       executing: { label: "Executing", tone: "active" },
-      published_demo: { label: "Simulated launch", tone: "success" },
+      published_demo: { label: "Launch preview", tone: "success" },
       failed: { label: "Needs attention", tone: "danger" },
       cancelled: { label: "Cancelled", tone: "neutral" },
     }[status] ?? { label: status, tone: "neutral" };
@@ -552,12 +552,13 @@ export function InlineCheck({ children }: { children: ReactNode }) {
 /* -------------------------------------------------------------------------- */
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-lg bg-line/70", className)} aria-hidden />;
+  return <div className={cn("tulivu-shimmer rounded-lg", className)} aria-hidden />;
 }
 
 export function PageSkeleton() {
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" role="status" aria-busy="true">
+      <span className="sr-only">Loading content</span>
       <Skeleton className="h-9 w-64" />
       <Skeleton className="h-4 w-96 max-w-full" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

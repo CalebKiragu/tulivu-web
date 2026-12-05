@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/page-header";
-import { Card, Badge } from "@/components/ui";
+import { Card, PageSkeleton, Badge } from "@/components/ui";
 import { useBookings, useBusinesses, useCancelBooking } from "@/lib/queries";
 import type { OpsBooking } from "@/lib/api";
 
@@ -8,13 +8,15 @@ export default function BookingsPage() {
   const businesses = useBusinesses();
   const [businessId, setBusinessId] = useState("");
   const cancel = useCancelBooking();
-  const { data, isError, error } = useBookings(businessId ? { businessId } : {});
+  const { data, isError, error, isPending } = useBookings(businessId ? { businessId } : {});
   const rows = (data?.bookings ?? []) as OpsBooking[];
 
   useEffect(() => {
     const options = businesses.data?.businesses ?? [];
     if (!businessId && options.length > 0) setBusinessId(options[0]!.id);
   }, [businesses.data, businessId]);
+
+  if (businesses.isPending || isPending) return <PageSkeleton />;
 
   return (
     <div className="space-y-6">

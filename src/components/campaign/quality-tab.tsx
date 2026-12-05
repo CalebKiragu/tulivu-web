@@ -239,7 +239,7 @@ export function QualityTab({
           <div>
             <p className="text-xs font-semibold text-forest">Ready for the human gate?</p>
             <p className="text-[10px] text-muted">
-              Approval and simulated execution are separate, explicit actions on the exact reviewed version.
+              Approval applies to the exact reviewed version.
             </p>
           </div>
         </div>

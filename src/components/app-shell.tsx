@@ -20,9 +20,9 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@tulivu/shared";
-import { useAuth, useConfig, useLogout } from "@/lib/queries";
+import { useAuth, useLogout } from "@/lib/queries";
 import { Wordmark, LeafMark } from "./brand";
-import { Badge, buttonClass, IconButton } from "./ui";
+import { buttonClass, IconButton } from "./ui";
 import { useOverview } from "@/lib/queries";
 
 interface NavItem {
@@ -57,13 +57,9 @@ export function ScrollToTop() {
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const overview = useOverview();
-  const config = useConfig();
-  const authRequired = config.data?.config?.authMode === "required";
-  const auth = useAuth(authRequired);
+  const auth = useAuth();
   const waiting = overview.data?.metrics.awaitingApproval ?? 0;
-  const workspaceName = authRequired
-    ? auth.data?.auth.organization.name ?? "Private workspace"
-    : overview.data?.workspace.name ?? "Demo workspace";
+  const workspaceName = auth.data?.auth.organization.name ?? "Private workspace";
 
   return (
     <div className="flex h-full flex-col">
@@ -78,7 +74,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <p className="mt-1 truncate text-sm font-semibold text-ivory/90">{workspaceName}</p>
         <div className="mt-2 flex items-center gap-1.5 text-[10px] font-medium text-gold/90">
           <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden />
-          {authRequired ? "Account · tenant scoped" : "Demo · isolated session"}
+          Private workspace
         </div>
       </div>
 
@@ -124,7 +120,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <p className="text-[11px] font-bold uppercase tracking-[0.12em]">Human in the loop</p>
         </div>
         <p className="mt-2 text-[11px] leading-5 text-ivory/55">
-          Tulivu prepares the work. You approve the exact version. Publishing stays simulated in this demo.
+          Plan, review and prepare campaigns for Meta and Google.
         </p>
       </div>
 
@@ -173,9 +169,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const label = pageLabel(location.pathname);
-  const config = useConfig();
-  const authRequired = config.data?.config?.authMode === "required";
-  const auth = useAuth(authRequired);
+  const auth = useAuth();
   const logout = useLogout();
 
   useEffect(() => {
@@ -239,12 +233,7 @@ export function AppShell() {
             </div>
 
             <div className="flex items-center gap-2.5">
-              {!authRequired ? (
-                <Badge tone="gold" className="hidden sm:inline-flex">
-                  <span className="h-1.5 w-1.5 rounded-full bg-gold-deep" aria-hidden />
-                  Demo mode
-                </Badge>
-              ) : auth.data ? (
+              {auth.data ? (
                 <div className="flex items-center gap-2">
                   <span className="hidden max-w-[180px] truncate text-xs font-semibold text-forest sm:inline">
                     {auth.data.auth.user.displayName}
@@ -280,7 +269,7 @@ export function AppShell() {
 
         <footer className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 pb-8 pt-2 text-[10px] text-muted sm:px-6 lg:px-10">
           <span>
-            tulivu · {authRequired ? auth.data?.auth.organization.name ?? "private workspace" : "demo workspace"} · no live advertising accounts connected
+            tulivu · {auth.data?.auth.organization.name ?? "Private workspace"}
           </span>
           <span>Strategy to review, with a human approval gate.</span>
         </footer>

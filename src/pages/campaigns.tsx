@@ -35,7 +35,7 @@ const filters = [
   { id: "all", label: "All" },
   { id: "needs_review", label: "Needs review" },
   { id: "approved", label: "Approved" },
-  { id: "published_demo", label: "Simulated launches" },
+  { id: "published_demo", label: "Launch previews" },
   { id: "running", label: "Running" },
   { id: "failed", label: "Attention" },
 ] as const;

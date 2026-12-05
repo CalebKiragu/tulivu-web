@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/page-header";
-import { Card, Button, Input } from "@/components/ui";
+import { Card, PageSkeleton, Button, Input } from "@/components/ui";
 import { useBusinesses, useServices, useCreateService } from "@/lib/queries";
 
 export default function ServicesPage() {
   const businesses = useBusinesses();
   const [businessId, setBusinessId] = useState("");
-  const { data, isError, error } = useServices(businessId || undefined);
+  const { data, isError, error, isPending } = useServices(businessId || undefined);
   const create = useCreateService();
   const [form, setForm] = useState({
     name: "",
@@ -21,6 +21,8 @@ export default function ServicesPage() {
     const options = businesses.data?.businesses ?? [];
     if (!businessId && options.length > 0) setBusinessId(options[0]!.id);
   }, [businesses.data, businessId]);
+
+  if (businesses.isPending || isPending) return <PageSkeleton />;
 
   return (
     <div className="space-y-6">

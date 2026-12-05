@@ -21,7 +21,7 @@ export default function NotFoundPage() {
           This page has wandered.
         </h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
-          The address does not match a page in this demo. It may have moved, or the link may be incomplete. Nothing was
+          The address does not match a Tulivu page. It may have moved, or the link may be incomplete. Nothing was
           lost.
         </p>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
