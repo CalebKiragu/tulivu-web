@@ -5,6 +5,7 @@ import { Button, PageSkeleton } from "@/components/ui";
 import { ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/queries";
 
+const AdminPage = lazy(() => import("@/pages/admin"));
 const LandingPage = lazy(() => import("@/pages/landing"));
 const AuthPage = lazy(() => import("@/pages/auth"));
 const OverviewPage = lazy(() => import("@/pages/overview"));
@@ -69,6 +70,7 @@ function WorkspaceRoutes() {
           <Route path="services" element={<ServicesPage />} />
           <Route path="team" element={<TeamPage />} />
           <Route path="activity" element={<ActivityPage />} />
+          <Route path="admin" element={<AdminPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>

@@ -108,6 +108,7 @@ export interface AuthContext {
 
 export interface AuthResponse {
   auth: AuthContext;
+  platformAdmin?: boolean;
 }
 
 export interface AuthLoginInput {
@@ -174,6 +175,55 @@ export interface PlatformSpec {
     requiresDestination: boolean;
   };
   notes: string[];
+}
+
+export type NotificationPreferences = { daily: boolean; important: boolean; critical: boolean };
+export type NotificationPolicy = NotificationPreferences & { hour: number };
+type StatusCount = { status: string; total: number };
+export interface AdminDashboard {
+  asOf: string;
+  users: number;
+  signups24h: number;
+  workspaces: number;
+  metaAccounts: number;
+  failures24h: number;
+  campaignCounts: StatusCount[];
+  workflowCounts: StatusCount[];
+  deliveries: StatusCount[];
+  recentUsers: Array<{ id: string; email: string; displayName: string; createdAt: string }>;
+  recentCampaigns: Array<{ id: string; name: string; status: string; updatedAt: string }>;
+  recentRuns: Array<{ id: string; campaign: string; status: string; stage: string | null; startedAt: string }>;
+  activity: Array<{ id: string; type: string; actor: string; createdAt: string }>;
+}
+
+export interface MetaConnectionStatus {
+  configured: boolean;
+  connected: boolean;
+  canManage: boolean;
+  reconnectRequired?: boolean;
+  accountId?: string | null;
+  expiresAt?: string | null;
+  dataAccessExpiresAt?: string | null;
+}
+
+export interface MetaAdAccount {
+  id: string;
+  name: string;
+  currency: string;
+  timezone_name: string;
+  account_status: number;
+}
+
+export interface MetaMetrics {
+  account: MetaAdAccount;
+  rows: Array<{
+    date_start: string;
+    date_stop: string;
+    spend: string;
+    impressions: string;
+    inline_link_clicks?: string;
+    actions?: Array<{ action_type: string; value: string }>;
+  }>;
 }
 
 export interface ConfigResponse {
@@ -344,6 +394,16 @@ export const api = {
     jsonRequest<{ preferences: Record<string, unknown> }>("PATCH", "/api/settings", input),
   resetDemo: () => jsonRequest<{ ok: boolean; message: string }>("POST", "/api/demo/reset", { confirmation: "reset demo workspace" }),
 
+  adminDashboard: () => request<AdminDashboard>("/api/admin/dashboard"),
+  adminNotifications: () => request<{ policy: NotificationPolicy; deliveryConfigured: boolean }>("/api/admin/notifications"),
+  saveAdminNotifications: (value: NotificationPolicy) => jsonRequest<NotificationPolicy>("PUT", "/api/admin/notifications", value),
+  notificationPreferences: () => request<NotificationPreferences & { emailVerified: boolean }>("/api/notifications/preferences"),
+  saveNotificationPreferences: (value: NotificationPreferences) => jsonRequest<NotificationPreferences>("PUT", "/api/notifications/preferences", value),
+  metaConnection: () => request<MetaConnectionStatus>("/api/platforms/meta"),
+  metaAccounts: () => request<{ accounts: MetaAdAccount[] }>("/api/platforms/meta/accounts"),
+  metaSelectAccount: (accountId: string) => jsonRequest<{ accountId: string }>("PUT", "/api/platforms/meta/account", { accountId }),
+  metaMetrics: () => request<MetaMetrics>("/api/platforms/meta/metrics"),
+  metaDisconnect: () => jsonRequest<{ ok: boolean }>("POST", "/api/platforms/meta/disconnect", {}),
   platforms: () => request<PlatformsResponse>("/api/platforms"),
 
   opsCustomers: (businessId?: string) =>

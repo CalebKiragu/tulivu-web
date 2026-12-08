@@ -32,7 +32,7 @@ interface NavItem {
   badge?: number;
 }
 
-function navItems(awaitingApproval: number): NavItem[] {
+function navItems(awaitingApproval: number, platformAdmin: boolean): NavItem[] {
   return [
     { to: "/app/overview", label: "Overview", icon: LayoutDashboard },
     { to: "/app/calendar", label: "Calendar", icon: Calendar },
@@ -44,6 +44,7 @@ function navItems(awaitingApproval: number): NavItem[] {
     { to: "/app/campaigns", label: "Campaigns", icon: Megaphone, badge: awaitingApproval },
     { to: "/app/studio", label: "Creative studio", icon: Palette },
     { to: "/app/activity", label: "Activity", icon: Activity },
+    ...(platformAdmin ? [{ to: "/app/admin", label: "Platform admin", icon: ShieldCheck }] : []),
   ];
 }
 
@@ -79,7 +80,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav className="mt-6 flex-1 space-y-1 px-3" aria-label="Main">
-        {navItems(waiting).map((item) => {
+        {navItems(waiting, Boolean(auth.data?.platformAdmin)).map((item) => {
           const Icon = item.icon;
           return (
             <NavLink

@@ -1,3 +1,5 @@
+import { MetaAccount } from "@/components/meta-account";
+import { EmailPreferences } from "@/components/email-preferences";
 import { useEffect, useState } from "react";
 import {
   Brain,
@@ -241,6 +243,9 @@ export default function SettingsPage() {
         </Card>
       </div>
 
+      <MetaAccount />
+      <EmailPreferences />
+
       <Card className="overflow-hidden">
         <div className="border-b border-line px-5 py-4">
           <SectionHeading title="Advertising platforms" description="Prepare campaigns for Meta and Google." />
@@ -253,7 +258,7 @@ export default function SettingsPage() {
             </>
           ) : platforms.isError ? (
             <Button variant="secondary" onClick={() => void platforms.refetch()}>Retry platform status</Button>
-          ) : platforms.data.capabilities.map((capability) => {
+          ) : platforms.data.capabilities.filter((capability) => capability.id !== "meta").map((capability) => {
             const supported = capability.mode === "live" && capability.supportsPublishing;
             return (
               <div key={capability.id} className="rounded-xl border border-line bg-[#fffdf8] p-4">
