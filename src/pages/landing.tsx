@@ -419,6 +419,8 @@ export default function LandingPage() {
             <div className="flex flex-wrap gap-4">
               <Link to="/auth" className="font-semibold text-forest hover:underline">Sign in</Link>
               <Link to="/app/settings" className="font-semibold text-forest hover:underline">Settings</Link>
+              <Link to="/privacy" className="font-semibold text-forest hover:underline">Privacy</Link>
+              <Link to="/terms" className="font-semibold text-forest hover:underline">Terms</Link>
               <a href="#how-it-works" className="font-semibold text-forest hover:underline">How it works</a>
             </div>
 

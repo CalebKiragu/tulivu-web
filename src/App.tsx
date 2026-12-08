@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell, ScrollToTop } from "@/components/app-shell";
 import { Button, PageSkeleton } from "@/components/ui";
+import { PrivacyPage, TermsPage } from "@/pages/legal";
 import { ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/queries";
 
@@ -72,6 +73,8 @@ function WorkspaceRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route path="/auth" element={<AuthPage />} />
       <Route element={<RequireWorkspace />}>
         <Route path="/app" element={<AppShell />}>
