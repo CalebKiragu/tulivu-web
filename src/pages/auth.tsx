@@ -24,7 +24,7 @@ export default function AuthPage() {
   const requestedPath = searchParams.get("returnTo");
   const candidate = requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
     ? new URL(requestedPath, window.location.origin) : null;
-  const returnTo = candidate?.origin === window.location.origin && (candidate.pathname === "/app" || candidate.pathname.startsWith("/app/"))
+  const returnTo = candidate?.origin === window.location.origin && (candidate.pathname === "/admin" || candidate.pathname === "/app" || candidate.pathname.startsWith("/app/"))
     ? candidate.pathname + candidate.search + candidate.hash : "/app/overview";
   const googleEnabled = Boolean(config.data?.config?.googleAuthEnabled);
 

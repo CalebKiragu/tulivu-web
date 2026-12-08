@@ -177,8 +177,10 @@ export interface PlatformSpec {
   notes: string[];
 }
 
-export type NotificationPreferences = { daily: boolean; important: boolean; critical: boolean };
-export type NotificationPolicy = NotificationPreferences & { hour: number };
+export type NotificationPolicy = { daily: boolean; important: boolean; critical: boolean; hour: number };
+export type NotificationPreferences = Omit<NotificationPolicy, "hour"> & { updates?: boolean };
+export interface AdminAnnouncement { id: string; subject: string; createdAt: string; deliveries: StatusCount[] }
+
 type StatusCount = { status: string; total: number };
 export interface AdminDashboard {
   asOf: string;
@@ -187,6 +189,8 @@ export interface AdminDashboard {
   workspaces: number;
   metaAccounts: number;
   failures24h: number;
+  funnel: { owners: number; businesses: number; campaigns: number; started: number; completed: number };
+  trends: Array<{ day: string; signups: number; campaigns: number; workflowStarts: number; workflowCompletions: number }>;
   campaignCounts: StatusCount[];
   workflowCounts: StatusCount[];
   deliveries: StatusCount[];
@@ -394,6 +398,9 @@ export const api = {
     jsonRequest<{ preferences: Record<string, unknown> }>("PATCH", "/api/settings", input),
   resetDemo: () => jsonRequest<{ ok: boolean; message: string }>("POST", "/api/demo/reset", { confirmation: "reset demo workspace" }),
 
+  adminAnnouncements: () => request<{ eligible: number; recent: AdminAnnouncement[]; deliveryConfigured: boolean }>("/api/admin/announcements"),
+  queueAdminAnnouncement: (value: { id: string; subject: string; body: string }) =>
+    jsonRequest<{ id: string }>("POST", "/api/admin/announcements", value),
   adminDashboard: () => request<AdminDashboard>("/api/admin/dashboard"),
   adminNotifications: () => request<{ policy: NotificationPolicy; deliveryConfigured: boolean }>("/api/admin/notifications"),
   saveAdminNotifications: (value: NotificationPolicy) => jsonRequest<NotificationPolicy>("PUT", "/api/admin/notifications", value),

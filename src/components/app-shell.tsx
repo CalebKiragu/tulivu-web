@@ -32,7 +32,7 @@ interface NavItem {
   badge?: number;
 }
 
-function navItems(awaitingApproval: number, platformAdmin: boolean): NavItem[] {
+function navItems(awaitingApproval: number): NavItem[] {
   return [
     { to: "/app/overview", label: "Overview", icon: LayoutDashboard },
     { to: "/app/calendar", label: "Calendar", icon: Calendar },
@@ -44,7 +44,6 @@ function navItems(awaitingApproval: number, platformAdmin: boolean): NavItem[] {
     { to: "/app/campaigns", label: "Campaigns", icon: Megaphone, badge: awaitingApproval },
     { to: "/app/studio", label: "Creative studio", icon: Palette },
     { to: "/app/activity", label: "Activity", icon: Activity },
-    ...(platformAdmin ? [{ to: "/app/admin", label: "Platform admin", icon: ShieldCheck }] : []),
   ];
 }
 
@@ -80,7 +79,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav className="mt-6 flex-1 space-y-1 px-3" aria-label="Main">
-        {navItems(waiting, Boolean(auth.data?.platformAdmin)).map((item) => {
+        {navItems(waiting).map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
@@ -256,6 +255,11 @@ export function AppShell() {
                   Sign in
                 </Link>
               )}
+              {auth.data?.platformAdmin ? (
+                <Link to="/admin" className={buttonClass({ variant: "secondary", size: "sm" })}>
+                  Platform admin
+                </Link>
+              ) : null}
               <Link to="/app/campaigns/new" className={buttonClass({ size: "md", className: "h-9 px-3.5" })}>
                 <Plus className="h-4 w-4" aria-hidden />
                 <span className="hidden xs:inline sm:inline">New campaign</span>

@@ -50,6 +50,24 @@ function RequireWorkspace() {
   return <Outlet />;
 }
 
+function RequirePlatformAdmin() {
+  const auth = useAuth();
+  if (auth.isPending) return <RouteFallback />;
+  if (!auth.data && auth.error instanceof ApiClientError && auth.error.status === 401) {
+    return <Navigate to="/auth?returnTo=%2Fadmin" replace />;
+  }
+  if (!auth.data) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4 px-4 py-16">
+        <h1 className="text-2xl text-forest">Admin access could not be verified</h1>
+        <Button onClick={() => void auth.refetch()}>Try again</Button>
+      </div>
+    );
+  }
+  if (!auth.data.platformAdmin) return <Navigate to="/app/overview" replace />;
+  return <Outlet />;
+}
+
 function WorkspaceRoutes() {
   return (
     <Routes>
@@ -70,9 +88,12 @@ function WorkspaceRoutes() {
           <Route path="services" element={<ServicesPage />} />
           <Route path="team" element={<TeamPage />} />
           <Route path="activity" element={<ActivityPage />} />
-          <Route path="admin" element={<AdminPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
+      </Route>
+      <Route element={<RequirePlatformAdmin />}>
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/app/admin" element={<Navigate to="/admin" replace />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

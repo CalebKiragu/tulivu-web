@@ -9,20 +9,23 @@ const fields = [
   { key: "critical", title: "Campaign failure alerts", detail: "A workflow failed, was interrupted, or could not execute." },
 ] as const;
 
-function ToggleList({ value, busy, change }: {
+const updateField = { key: "updates", title: "Product updates", detail: "Receive announcements from the Tulivu team." } as const;
+
+function ToggleList({ value, busy, change, includeUpdates }: {
   value: NotificationPreferences;
   busy: boolean;
+  includeUpdates?: boolean;
   change: (key: keyof NotificationPreferences, checked: boolean) => void;
 }) {
   return (
     <div className="divide-y divide-line">
-      {fields.map((field) => (
+      {(includeUpdates ? [...fields, updateField] : fields).map((field) => (
         <label key={field.key} className="flex cursor-pointer items-center justify-between gap-4 py-3">
           <span>
             <span className="block text-sm font-semibold text-forest">{field.title}</span>
             <span className="text-xs text-muted">{field.detail}</span>
           </span>
-          <input type="checkbox" className="h-4 w-4 accent-forest" checked={value[field.key]} disabled={busy}
+          <input type="checkbox" className="h-4 w-4 accent-forest" checked={Boolean(value[field.key])} disabled={busy}
             onChange={(event) => change(field.key, event.target.checked)} />
         </label>
       ))}
@@ -45,7 +48,7 @@ export function EmailPreferences() {
       {query.isPending ? <Skeleton className="h-24" /> : null}
       {query.isError ? <Button variant="secondary" onClick={() => void query.refetch()}>Retry preferences</Button> : null}
       {query.data && !query.data.emailVerified ? <Callout tone="info">Sign in with Google to verify your email before Tulivu sends notifications.</Callout> : null}
-      {query.data ? <ToggleList value={query.data} busy={update.isPending}
+      {query.data ? <ToggleList value={query.data} busy={update.isPending} includeUpdates
         change={(field, checked) => update.mutate({ ...query.data, [field]: checked })} /> : null}
       {update.isError ? <Callout tone="warning">{apiErrorMessage(update.error)}</Callout> : null}
     </Card>
