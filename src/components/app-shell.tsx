@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChevronRight,
   LayoutDashboard,
+  CircleHelp,
   LogOut,
   Megaphone,
   Menu,
@@ -19,6 +20,8 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { ProductTour } from "./product-tour";
+import { api } from "@/lib/api";
 import { cn } from "@tulivu/shared";
 import { useAuth, useLogout } from "@/lib/queries";
 import { Wordmark, LeafMark } from "./brand";
@@ -172,6 +175,30 @@ export function AppShell() {
   const auth = useAuth();
   const logout = useLogout();
 
+  const [tour, setTour] = useState(false);
+  const user = auth.data?.auth;
+  const tourKey = user ? `tulivu:product-tour:${user.userId}` : null;
+
+  useEffect(() => {
+    if (!user?.tourPending || !tourKey) return;
+    try {
+      if (localStorage.getItem(tourKey)) {
+        void api.dismissProductTour().catch(() => {});
+        return;
+      }
+    } catch { /* Storage may be unavailable in private contexts. */ }
+    setTour(true);
+  }, [tourKey, user?.tourPending]);
+
+  function closeTour(start: boolean) {
+    setTour(false);
+    if (tourKey && user?.tourPending) {
+      try { localStorage.setItem(tourKey, "dismissed"); } catch { /* Use the server preference. */ }
+      void api.dismissProductTour().then(() => auth.refetch()).catch(() => {});
+    }
+    if (start) navigate("/app/businesses");
+  }
+
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
@@ -186,7 +213,7 @@ export function AppShell() {
   }, [mobileOpen]);
 
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-ivory" data-tour-workspace>
       <aside className="tulivu-grain fixed inset-y-0 left-0 z-40 hidden w-[258px] flex-col bg-forest lg:flex">
         <SidebarContent />
       </aside>
@@ -229,7 +256,7 @@ export function AppShell() {
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
               <span className="hidden text-muted sm:inline">Workspace</span>
               <ChevronRight className="hidden h-3.5 w-3.5 text-muted/50 sm:inline" aria-hidden />
-              <span className="truncate font-semibold text-forest">{label}</span>
+              <span data-tour-heading className="truncate font-semibold text-forest">{label}</span>
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -255,6 +282,9 @@ export function AppShell() {
                   Sign in
                 </Link>
               )}
+              <IconButton label="Replay workspace tour" onClick={() => setTour(true)}>
+                <CircleHelp className="h-4 w-4" aria-hidden />
+              </IconButton>
               {auth.data?.platformAdmin ? (
                 <Link to="/admin" className={buttonClass({ variant: "secondary", size: "sm" })}>
                   Platform admin
@@ -279,6 +309,7 @@ export function AppShell() {
           <span>Strategy to review, with a human approval gate.</span>
         </footer>
       </div>
+      {tour && <ProductTour onClose={closeTour} />}
     </div>
   );
 }

@@ -71,7 +71,7 @@ export default function CampaignsPage() {
         title="The work in progress."
         description="Briefs, agent runs and review-ready packages. Each campaign keeps its full artifact history and its own approval boundary."
         actions={
-          <Link to="/app/campaigns/new" className={buttonClass()}>
+          <Link data-tour="campaign" to="/app/campaigns/new" className={buttonClass()}>
             <Plus className="h-4 w-4" aria-hidden />
             New campaign
           </Link>

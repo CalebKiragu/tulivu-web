@@ -24,7 +24,7 @@ import {
   StatusBadge,
   buttonClass,
 } from "@/components/ui";
-import { useOverview } from "@/lib/queries";
+import { useBusinesses, useOverview } from "@/lib/queries";
 
 function MetricCard({
   label,
@@ -53,6 +53,7 @@ function MetricCard({
 
 export default function OverviewPage() {
   const overview = useOverview();
+  const businesses = useBusinesses();
 
   if (overview.isLoading) return <PageSkeleton />;
   if (overview.isError || !overview.data) {
@@ -76,7 +77,6 @@ export default function OverviewPage() {
   return (
     <div className="space-y-7">
       <PageHeader
-        eyebrow="Demo workspace"
         title={
           <>
             Everything waiting for{" "}
@@ -96,6 +96,16 @@ export default function OverviewPage() {
           </>
         }
       />
+
+      {businesses.data?.businesses.length === 0 && (
+        <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div>
+            <h2 className="text-xl font-semibold">Start by adding your business</h2>
+            <p className="mt-1 text-sm text-muted">Create a storefront and use your business profile to prepare your first campaign.</p>
+          </div>
+          <Link to="/app/businesses" className={buttonClass()}>Add business</Link>
+        </Card>
+      )}
 
       {attention.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-clay/25 bg-[#fbf1ec] px-4 py-3">

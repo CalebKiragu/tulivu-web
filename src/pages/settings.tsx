@@ -243,7 +243,7 @@ export default function SettingsPage() {
         </Card>
       </div>
 
-      <MetaAccount />
+      <div data-tour="provider"><MetaAccount /></div>
       <EmailPreferences />
 
       <Card className="overflow-hidden">

@@ -102,6 +102,7 @@ export interface AuthContext {
   organizationId: string;
   ownerId: string;
   role: "owner" | "admin" | "staff" | "viewer";
+  tourPending?: boolean;
   user: { id: string; email: string; displayName: string };
   organization: { id: string; name: string; slug: string; timezone: string; ownerId: string };
 }
@@ -356,6 +357,7 @@ export type StorefrontDraft = {
 };
 
 export const api = {
+  dismissProductTour: () => jsonRequest<void>("POST", "/api/auth/product-tour/dismiss", {}),
   config: () => request<ConfigResponse>("/api/config"),
   authMe: () => request<AuthResponse>("/api/auth/me"),
   authLogin: (input: AuthLoginInput) => jsonRequest<AuthResponse>("POST", "/api/auth/login", input),

@@ -473,7 +473,7 @@ export default function BusinessesPage() {
         title="The ground truth."
         description="A campaign can only be as honest as the business profile behind it. Keep these facts current; Tulivu records what is missing."
         actions={
-          <Button onClick={openCreate}>
+          <Button data-tour="business" onClick={openCreate}>
             <Plus className="h-4 w-4" aria-hidden />
             Add business
           </Button>
@@ -549,7 +549,7 @@ export default function BusinessesPage() {
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                   Edit
                 </button>
-                <Link to={`/app/businesses/${business.id}/storefront`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+                <Link data-tour="storefront" to={`/app/businesses/${business.id}/storefront`} className={buttonClass({ variant: "secondary", size: "sm" })}>
                   Storefront
                 </Link>
                 <Link

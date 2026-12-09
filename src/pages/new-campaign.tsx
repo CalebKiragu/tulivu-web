@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -87,6 +88,14 @@ export default function NewCampaignPage() {
     () => businesses.data?.businesses.find((business) => business.id === businessId) ?? null,
     [businesses.data, businessId],
   );
+
+  const storefront = useQuery({
+    queryKey: ["storefront", businessId],
+    queryFn: () => api.storefront(businessId),
+    enabled: Boolean(selectedBusiness),
+    retry: false,
+  });
+  const liveStorefront = storefront.data?.publishedAt && storefront.data.slug ? storefront.data.slug : null;
 
   useEffect(() => {
     if (!businesses.data || businessId) return;
@@ -489,6 +498,12 @@ export default function NewCampaignPage() {
                   placeholder="https://example.co.ke/shop/product"
                 />
               </Field>
+              {liveStorefront && (
+                <Button type="button" variant="secondary" size="sm" className="mt-2"
+                  onClick={() => update("destinationUrl", new URL(`/shop/${liveStorefront}`, window.location.origin).href)}>
+                  Use published storefront
+                </Button>
+              )}
             </div>
           </Card>
 
