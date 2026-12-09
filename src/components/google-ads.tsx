@@ -5,13 +5,18 @@ import { useAuth } from "@/lib/queries";
 import { Button, Callout, Card, Field, Input, Select, Textarea, buttonClass } from "./ui";
 
 export function GoogleAdsAccount() {
-  const role = useAuth().data?.auth.role;
-  const allowed = role === "owner" || role === "admin";
+  const auth = useAuth().data?.auth;
+  const allowed = auth?.role === "owner" || auth?.role === "admin";
   const cache = useQueryClient();
-  const key = ["google-ads-account"];
+  const key = ["google-ads-account", auth?.organizationId];
+  const customerKey = ["google-ads-customers", auth?.organizationId];
   const account = useQuery({ queryKey: key, queryFn: api.googleAdsAccount, enabled: allowed, retry: false });
   const customers = useQuery({
-    queryKey: ["google-ads-customers"], queryFn: api.googleAdsCustomers, enabled: allowed && Boolean(account.data?.connected), retry: false,
+    queryKey: customerKey, queryFn: api.googleAdsCustomers, enabled: allowed && Boolean(account.data?.connected), retry: false,
+  });
+  const metrics = useQuery({
+    queryKey: ["google-ads-metrics", auth?.organizationId, account.data?.customerId], queryFn: api.googleAdsMetrics,
+    enabled: allowed && Boolean(account.data?.customerId), retry: false, staleTime: 60_000,
   });
   const [selected, setSelected] = useState("");
   const change = useMutation({
@@ -19,7 +24,7 @@ export function GoogleAdsAccount() {
     onSuccess: async () => {
       setSelected("");
       await cache.invalidateQueries({ queryKey: key });
-      void cache.removeQueries({ queryKey: ["google-ads-customers"], type: "inactive" });
+      cache.removeQueries({ queryKey: customerKey, type: "inactive" });
     },
   });
   if (!allowed) return null;
@@ -47,6 +52,30 @@ export function GoogleAdsAccount() {
             <Button variant="secondary" disabled={change.isPending} onClick={() => change.mutate("")}>Disconnect</Button>
           </div>
         </>
+      )}
+      {metrics.error && <Callout tone="warning">{apiErrorMessage(metrics.error)} <Button size="sm" variant="secondary" onClick={() => void metrics.refetch()}>Retry report</Button></Callout>}
+      {metrics.data && (
+        <section className="space-y-2 border-t border-line pt-3">
+          <h3 className="text-base">Last 7 days</h3>
+          {metrics.data.rows.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[28rem] text-left text-sm">
+                <thead><tr><th scope="col">Date</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th><th scope="col">Conversions</th></tr></thead>
+                <tbody>
+                  {metrics.data.rows.map((row) => (
+                    <tr key={row.day} className="border-t border-line">
+                      <th scope="row" className="py-2 font-medium">{row.day}</th>
+                      <td>{row.impressions.toLocaleString()}</td>
+                      <td>{row.clicks.toLocaleString()}</td>
+                      <td>{metrics.data?.currency} {(row.costMicros / 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                      <td>{row.conversions.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="text-sm text-muted">Google Ads reported no activity for this period.</p>}
+        </section>
       )}
     </Card>
   );

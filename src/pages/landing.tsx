@@ -71,7 +71,9 @@ export default function LandingPage() {
           </nav>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link to="/auth" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-forest hover:underline">Sign in</Link>
-            <Link to={signup} className={buttonClass({ size: "md", className: "hidden min-h-11 px-3 min-[360px]:inline-flex sm:px-4" })}>Create account</Link>
+            <div className="hidden min-[360px]:block">
+              <Link to={signup} className={buttonClass({ size: "md", className: "min-h-11 px-3 sm:px-4" })}>Create account</Link>
+            </div>
           </div>
         </div>
       </header>

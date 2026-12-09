@@ -381,6 +381,10 @@ export const api = {
     jsonRequest<{ status: "ACTIVE" | "PAUSED" }>("POST", `/api/campaigns/${encodeURIComponent(campaignId)}/google-delivery`,
       action === "activate" ? { action, confirmed: true } : { action }),
   googleAdsAccount: () => request<{ configured: boolean; connected: boolean; customerId: string | null }>("/api/platforms/google-ads"),
+  googleAdsMetrics: () => request<{
+    customerId: string; currency: string | null; asOf: string;
+    rows: { day: string; impressions: number; clicks: number; costMicros: number; conversions: number }[];
+  }>("/api/platforms/google-ads/metrics"),
   googleAdsCustomers: () => request<{ customers: string[] }>("/api/platforms/google-ads/customers"),
   googleAdsSelect: (customerId: string) => jsonRequest("PUT", "/api/platforms/google-ads/customer", { customerId }),
   googleAdsDisconnect: () => jsonRequest("POST", "/api/platforms/google-ads/disconnect", {}),
