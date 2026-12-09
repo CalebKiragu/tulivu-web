@@ -1,3 +1,4 @@
+import { MetaExecution } from "@/components/meta-execution";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -507,6 +508,10 @@ export default function CampaignDetailPage() {
           onClose={() => setEditing(null)}
         />
       ) : null}
+
+      {detail.campaign.channels.includes("meta") && (
+        <MetaExecution campaignId={campaignId} version={currentVersion} approved={Boolean(activeApproval) && !qualityStale} />
+      )}
 
       <Modal
         open={confirmRunOpen}

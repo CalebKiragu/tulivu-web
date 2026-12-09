@@ -377,6 +377,11 @@ export type MerchantVerificationRow = {
 };
 
 export const api = {
+  metaExecution: (campaignId: string) => request<{
+    enabled: boolean; operation?: { status: string; result: { resources?: Record<string, string>; pending?: string | null } };
+  }>(`/api/campaigns/${encodeURIComponent(campaignId)}/meta-execution`),
+  createPausedMetaCampaign: (campaignId: string, data: { version: number; pixelId: string; creativeIds: string[]; reviewedAssets: true }) =>
+    jsonRequest("POST", `/api/campaigns/${encodeURIComponent(campaignId)}/meta-execution`, data),
   merchantVerification: (businessId: string) =>
     request<{ enabled: boolean; status?: string; note?: string }>(`/api/businesses/${encodeURIComponent(businessId)}/verification`),
   submitMerchantVerification: (businessId: string, body: MerchantVerificationInput) =>
