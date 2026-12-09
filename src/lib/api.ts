@@ -45,8 +45,8 @@ export function apiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(apiUrl(path), {
+async function request<T>(path: string, init: RequestInit = {}, baseUrl = API_BASE_URL): Promise<T> {
+  const response = await fetch(`${baseUrl}${path}`, {
     credentials: API_BASE_URL ? "include" : "same-origin",
     ...init,
     headers: headersFor(init),
@@ -351,6 +351,7 @@ export type StorefrontContent = {
 
 export type StorefrontDraft = {
   slug: string | null;
+  hostnameSlug: string | null;
   revision: number;
   publishedAt: string | null;
   draft: StorefrontContent;
@@ -370,8 +371,11 @@ export const api = {
     jsonRequest<StorefrontDraft>("PUT", `/api/businesses/${encodeURIComponent(businessId)}/storefront`, { revision, draft }),
   setStorefrontPublication: (businessId: string, revision: number, publish: boolean) =>
     jsonRequest<StorefrontDraft>("POST", `/api/businesses/${encodeURIComponent(businessId)}/storefront/publication`, { revision, publish }),
-  publicStorefront: (slug: string) =>
-    request<{ content: StorefrontContent; publishedAt: string }>(`/api/storefronts/${encodeURIComponent(slug)}`, { credentials: "omit" }),
+  claimStorefrontHostname: (businessId: string, revision: number, hostname: string) =>
+    jsonRequest<StorefrontDraft>("POST", `/api/businesses/${encodeURIComponent(businessId)}/storefront/hostname`, { revision, hostname }),
+  publicStorefront: (slug: string, sameOrigin = false) =>
+    request<{ content: StorefrontContent; publishedAt: string; hostnameSlug: string | null }>(
+      `/api/storefronts/${encodeURIComponent(slug)}`, { credentials: "omit" }, sameOrigin ? "" : undefined),
   businesses: () => request<BusinessListResponse>("/api/businesses"),
   business: (businessId: string) => request<BusinessResponse>(`/api/businesses/${businessId}`),
   createBusiness: (input: BusinessInput) => jsonRequest<BusinessResponse>("POST", "/api/businesses", input),

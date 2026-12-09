@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { Button, Callout, Field, Input, PageSkeleton, Textarea, buttonClass } from "@/components/ui";
 import { api, apiErrorMessage, type StorefrontContent, type StorefrontDraft } from "@/lib/api";
+import { storefrontDomain, storefrontUrl } from "@/lib/storefront-host";
 import { useAuth } from "@/lib/queries";
 
 type Block = StorefrontContent["blocks"][number];
@@ -29,9 +30,14 @@ function StorefrontView({ content }: { content: StorefrontContent }) {
   );
 }
 
-export function PublicStorefront() {
-  const slug = useParams().slug ?? "";
-  const query = useQuery({ queryKey: ["public-storefront", slug], queryFn: () => api.publicStorefront(slug), retry: false });
+export function PublicStorefront({ hostSlug }: { hostSlug?: string } = {}) {
+  const routeSlug = useParams().slug;
+  const slug = hostSlug ?? routeSlug ?? "";
+  const query = useQuery({ queryKey: ["public-storefront", slug], queryFn: () => api.publicStorefront(slug, Boolean(hostSlug)), retry: false });
+  const canonical = query.data && storefrontUrl(slug, query.data.hostnameSlug);
+  useEffect(() => {
+    if (!hostSlug && canonical && canonical.startsWith("https://")) window.location.replace(canonical);
+  }, [canonical, hostSlug]);
   return (
     <main className="mx-auto max-w-4xl sm:py-8">
       {query.isPending ? <PageSkeleton /> : query.data
@@ -62,16 +68,19 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(initial.draft);
   const [mobile, setMobile] = useState(true);
+  const [hostname, setHostname] = useState("");
+  const domain = storefrontDomain();
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.draft);
   const action = useMutation({
-    mutationFn: async (mode: "save" | "publish" | "unpublish" | "reload") => {
+    mutationFn: async (mode: "save" | "publish" | "unpublish" | "reload" | "claim") => {
       if (mode === "reload") return api.storefront(businessId);
+      if (mode === "claim") return api.claimStorefrontHostname(businessId, saved.revision, hostname);
       if (mode === "save") return api.saveStorefront(businessId, saved.revision, draft);
       return api.setStorefrontPublication(businessId, saved.revision, mode === "publish");
     },
     onSuccess: (row, mode) => {
       setSaved(row);
-      if (mode !== "unpublish") setDraft(row.draft);
+      if (mode !== "unpublish" && mode !== "claim") setDraft(row.draft);
       cache.setQueryData(["storefront", businessId], row);
       if (row.slug) void cache.invalidateQueries({ queryKey: ["public-storefront", row.slug] });
     },
@@ -104,8 +113,22 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
         <p className="text-sm text-muted">
           {saved.publishedAt ? "Published. New edits stay in the draft until you publish again." : "Build a storefront and publish it when you’re ready."}
         </p>
-        {saved.slug && saved.publishedAt && <Link to={`/shop/${saved.slug}`} target="_blank" rel="noopener" className="text-sm underline">Open published storefront</Link>}
+        {saved.slug && saved.publishedAt && <Link to={storefrontUrl(saved.slug, saved.hostnameSlug)} target="_blank" rel="noopener" className="text-sm underline">Open published storefront</Link>}
       </header>
+      {
+        <section className="space-y-2 border-y border-line py-4" aria-labelledby="storefront-address">
+          <h2 id="storefront-address" className="text-lg font-semibold">Storefront address</h2>
+          {saved.hostnameSlug ? <p className="text-sm">{domain ? `${saved.hostnameSlug}.${domain}` : `/shop/${saved.hostnameSlug}`}</p> : (
+            <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); action.mutate("claim"); }}>
+              <Field label="Reserve a name" htmlFor="storefront-hostname" hint={domain ? `Your published address will end in .${domain}.` : "Choose a short, distinctive name for your storefront address."}>
+                <Input id="storefront-hostname" required minLength={3} maxLength={32} value={hostname} onChange={(event) => setHostname(event.target.value)} />
+              </Field>
+              <Button type="submit" variant="secondary" disabled={!saved.revision || action.isPending}>Reserve address</Button>
+              {!saved.revision && <p className="text-sm text-muted">Save a draft before reserving an address.</p>}
+            </form>
+          )}
+        </section>
+      }
       {action.error && <Callout tone="danger">{apiErrorMessage(action.error)} <Button size="sm" variant="secondary" onClick={() => action.mutate("reload")}>Discard edits and reload</Button></Callout>}
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); action.mutate("save"); }}>

@@ -1,3 +1,4 @@
+import { storefrontUrl } from "@/lib/storefront-host";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -500,7 +501,7 @@ export default function NewCampaignPage() {
               </Field>
               {liveStorefront && (
                 <Button type="button" variant="secondary" size="sm" className="mt-2"
-                  onClick={() => update("destinationUrl", new URL(`/shop/${liveStorefront}`, window.location.origin).href)}>
+                  onClick={() => update("destinationUrl", new URL(storefrontUrl(liveStorefront, storefront.data?.hostnameSlug), window.location.origin).href)}>
                   Use published storefront
                 </Button>
               )}

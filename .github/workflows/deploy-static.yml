@@ -18,6 +18,7 @@ jobs:
       SSH_HOST: ${{ secrets.LIGHTSAIL_SSH_HOST || '16.147.139.144' }}
       SSH_USER: ${{ secrets.LIGHTSAIL_SSH_USER || 'ubuntu' }}
       TARGET_DIR: ${{ github.ref_name == 'main' && '/home/ubuntu/www/prod' || '/home/ubuntu/www/dev' }}
+      VITE_STOREFRONT_DOMAIN: ${{ github.ref_name == 'main' && vars.STOREFRONT_PROD_DOMAIN || github.ref_name == 'dev' && vars.STOREFRONT_DEV_DOMAIN || '' }}
       VITE_API_BASE_URL: ${{ github.ref_name == 'main' && 'https://api.tulivu.app' || 'https://dev-api.tulivu.app' }}
     steps:
       - uses: actions/checkout@v4

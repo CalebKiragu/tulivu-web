@@ -4,6 +4,7 @@ import { AppShell, ScrollToTop } from "@/components/app-shell";
 import { Button, PageSkeleton } from "@/components/ui";
 import { PrivacyPage, TermsPage } from "@/pages/legal";
 import { ApiClientError } from "@/lib/api";
+import { storefrontSubdomain } from "@/lib/storefront-host";
 import { useAuth } from "@/lib/queries";
 
 const StorefrontEditor = lazy(() => import("@/pages/storefront").then((module) => ({ default: module.StorefrontEditor })));
@@ -108,6 +109,8 @@ function WorkspaceRoutes() {
 }
 
 export default function App() {
+  const slug = storefrontSubdomain();
+  if (slug) return <Suspense fallback={<RouteFallback />}><PublicStorefront hostSlug={slug} /></Suspense>;
   return (
     <>
       <ScrollToTop />
