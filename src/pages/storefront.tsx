@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Button, Callout, Field, Input, PageSkeleton, Textarea, buttonClass } from "@/components/ui";
 import { api, apiErrorMessage, type StorefrontContent, type StorefrontDraft } from "@/lib/api";
 import { storefrontDomain, storefrontUrl } from "@/lib/storefront-host";
@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/queries";
 
 type Block = StorefrontContent["blocks"][number];
 
-function StorefrontView({ content }: { content: StorefrontContent }) {
+function StorefrontView({ content, checkout }: { content: StorefrontContent; checkout?: { slug: string; publishedAt: string; sameOrigin: boolean } }) {
   return (
     <article className="min-w-0 break-words bg-paper text-forest">
       <header className="space-y-4 bg-forest px-6 py-12 text-ivory sm:px-10">
@@ -24,6 +24,9 @@ function StorefrontView({ content }: { content: StorefrontContent }) {
           <h2 className="text-xl font-semibold">{block.title}</h2>
           {block.type === "product" && block.price && <p className="font-medium">{block.price}</p>}
           <p className="whitespace-pre-wrap text-muted">{block.description}</p>
+          {checkout && block.type === "product" && block.amountMinor !== undefined && (
+            <CheckoutButton {...checkout} index={index} amountMinor={block.amountMinor} />
+          )}
         </section>
       ))}
     </article>
@@ -41,8 +44,50 @@ export function PublicStorefront({ hostSlug }: { hostSlug?: string } = {}) {
   return (
     <main className="mx-auto max-w-4xl sm:py-8">
       {query.isPending ? <PageSkeleton /> : query.data
-        ? <StorefrontView content={query.data.content} />
+        ? <StorefrontView content={query.data.content} checkout={query.data.checkoutEnabled ? {
+          slug, publishedAt: query.data.publishedAt, sameOrigin: Boolean(hostSlug),
+        } : undefined} />
         : <Callout title="Storefront unavailable">{apiErrorMessage(query.error)}</Callout>}
+    </main>
+  );
+}
+
+function CheckoutButton({ slug, publishedAt, index, amountMinor, sameOrigin }: {
+  slug: string; publishedAt: string; index: number; amountMinor: number; sameOrigin: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const checkout = useMutation({
+    mutationFn: () => api.storefrontCheckout(slug, { email, productIndex: index, publishedAt, reference: crypto.randomUUID() }, sameOrigin),
+    onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
+  });
+  if (!open) return <Button size="sm" onClick={() => setOpen(true)}>Buy now · KES {(amountMinor / 100).toFixed(2)}</Button>;
+  return (
+    <form className="max-w-sm space-y-2" onSubmit={(event) => { event.preventDefault(); checkout.mutate(); }}>
+      <Field label="Email for your payment" htmlFor={`checkout-email-${index}`}>
+        <Input id={`checkout-email-${index}`} type="email" maxLength={254} value={email} required
+          onChange={(event) => setEmail(event.target.value)} />
+      </Field>
+      <Button type="submit" loading={checkout.isPending}>Continue to Paystack</Button>
+      {checkout.error && <Callout tone="warning">{apiErrorMessage(checkout.error)}</Callout>}
+    </form>
+  );
+}
+
+export function PaymentReturn() {
+  const [params] = useSearchParams();
+  const reference = params.get("reference") ?? params.get("trxref") ?? "";
+  const payment = useQuery({
+    queryKey: ["storefront-payment", reference], queryFn: () => api.storefrontPayment(reference),
+    enabled: Boolean(reference), retry: false,
+    refetchInterval: (query) => query.state.data?.status === "paid" || query.state.error ? false : 3000,
+  });
+  return (
+    <main className="mx-auto max-w-xl space-y-4 px-5 py-12">
+      <h1 className="text-3xl">Payment status</h1>
+      {payment.data?.status === "paid" ? <Callout tone="success">Paystack confirmed your payment.</Callout>
+        : !reference || payment.error ? <Callout tone="warning">We could not find this payment reference.</Callout>
+        : <Callout>Waiting for Paystack to confirm your payment.</Callout>}
     </main>
   );
 }
@@ -110,6 +155,7 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
       <header className="space-y-2">
         <Link to="/app/businesses" className="text-sm underline">Businesses</Link>
         <h1 className="text-3xl font-semibold text-forest">Storefront</h1>
+        <Link to={`/app/businesses/${businessId}/verification`} className="text-sm underline">Verify business for payments</Link>
         <p className="text-sm text-muted">
           {saved.publishedAt ? "Published. New edits stay in the draft until you publish again." : "Build a storefront and publish it when you’re ready."}
         </p>
@@ -151,6 +197,11 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
                 <Field label="Section title" htmlFor={`title-${index}`}><Input id={`title-${index}`} required maxLength={120} value={block.title} onChange={(e) => updateBlock(index, { ...block, title: e.target.value })} /></Field>
                 <Field label="Description" htmlFor={`description-${index}`}><Textarea id={`description-${index}`} maxLength={2000} value={block.description} onChange={(e) => updateBlock(index, { ...block, description: e.target.value })} /></Field>
                 {block.type === "product" && <Field label="Price and availability" htmlFor={`price-${index}`}><Input id={`price-${index}`} maxLength={60} value={block.price} onChange={(e) => updateBlock(index, { ...block, price: e.target.value })} /></Field>}
+                {block.type === "product" && <Field label="Online price in KES (optional)" htmlFor={`checkout-price-${index}`}>
+                  <Input id={`checkout-price-${index}`} type="number" min={1} max={1_000_000} step={0.01}
+                    value={block.amountMinor === undefined ? "" : block.amountMinor / 100}
+                    onChange={(event) => updateBlock(index, { ...block, amountMinor: event.target.value === "" ? undefined : Math.round(Number(event.target.value) * 100) })} />
+                </Field>}
               </section>
             ))}
             <div className="flex flex-wrap gap-2">

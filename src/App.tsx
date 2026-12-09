@@ -7,6 +7,8 @@ import { ApiClientError } from "@/lib/api";
 import { storefrontSubdomain } from "@/lib/storefront-host";
 import { useAuth } from "@/lib/queries";
 
+const MerchantVerification = lazy(() => import("@/pages/merchant-verification").then((module) => ({ default: module.MerchantVerificationPage })));
+const PaymentReturn = lazy(() => import("@/pages/storefront").then((module) => ({ default: module.PaymentReturn })));
 const StorefrontEditor = lazy(() => import("@/pages/storefront").then((module) => ({ default: module.StorefrontEditor })));
 const PublicStorefront = lazy(() => import("@/pages/storefront").then((module) => ({ default: module.PublicStorefront })));
 const AdminPage = lazy(() => import("@/pages/admin"));
@@ -78,12 +80,14 @@ function WorkspaceRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
+      <Route path="/payment/return" element={<PaymentReturn />} />
       <Route path="/shop/:slug" element={<PublicStorefront />} />
       <Route path="/auth" element={<AuthPage />} />
       <Route element={<RequireWorkspace />}>
         <Route path="/app" element={<AppShell />}>
           <Route index element={<Navigate to="/app/overview" replace />} />
           <Route path="overview" element={<OverviewPage />} />
+          <Route path="businesses/:businessId/verification" element={<MerchantVerification />} />
           <Route path="businesses/:businessId/storefront" element={<StorefrontEditor />} />
           <Route path="businesses" element={<BusinessesPage />} />
           <Route path="campaigns" element={<CampaignsPage />} />

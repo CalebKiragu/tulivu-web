@@ -346,7 +346,7 @@ export type StorefrontContent = {
   phone: string;
   whatsapp: string;
   blocks: ({ type: "about" | "location"; title: string; description: string }
-    | { type: "product"; title: string; description: string; price: string })[];
+    | { type: "product"; title: string; description: string; price: string; amountMinor?: number })[];
 };
 
 export type StorefrontDraft = {
@@ -357,7 +357,43 @@ export type StorefrontDraft = {
   draft: StorefrontContent;
 };
 
+export type MerchantVerificationInput = {
+  businessType: "sole_proprietor" | "company";
+  legalName: string;
+  registrationNumber: string;
+  taxNumber: string;
+  registeredAddress: string;
+  representativeName: string;
+  documents: { identity: string; registration: string; directors?: string };
+  authorized: true;
+};
+
+export type MerchantVerificationRow = {
+  id: string;
+  legalName: string;
+  businessType: MerchantVerificationInput["businessType"];
+  status: string;
+  submittedAt: string;
+};
+
 export const api = {
+  merchantVerification: (businessId: string) =>
+    request<{ enabled: boolean; status?: string; note?: string }>(`/api/businesses/${encodeURIComponent(businessId)}/verification`),
+  submitMerchantVerification: (businessId: string, body: MerchantVerificationInput) =>
+    jsonRequest<{ status: string }>("POST", `/api/businesses/${encodeURIComponent(businessId)}/verification`, body),
+  adminMerchantVerifications: () => request<{ rows: MerchantVerificationRow[] }>("/api/admin/merchant-verifications"),
+  adminMerchantVerification: (id: string) => request<{
+    details: Omit<MerchantVerificationInput, "documents">; documents: string[];
+  }>(`/api/admin/merchant-verifications/${encodeURIComponent(id)}`),
+  reviewMerchantVerification: (id: string, decision: { decision: "approved"; subaccount: string } |
+    { decision: "changes_requested" | "suspended"; note: string }) =>
+    jsonRequest<{ status: string }>("POST", `/api/admin/merchant-verifications/${encodeURIComponent(id)}`, decision),
+  storefrontCheckout: (slug: string, payload: { email: string; productIndex: number; publishedAt: string; reference: string }, sameOrigin = false) =>
+    request<{ checkoutUrl: string }>(`/api/storefronts/${encodeURIComponent(slug)}/checkout`, {
+      method: "POST", credentials: "omit", body: JSON.stringify(payload),
+    }, sameOrigin ? "" : undefined),
+  storefrontPayment: (reference: string) =>
+    request<{ status: string }>(`/api/payments/${encodeURIComponent(reference)}`, { credentials: "omit" }),
   dismissProductTour: () => jsonRequest<void>("POST", "/api/auth/product-tour/dismiss", {}),
   config: () => request<ConfigResponse>("/api/config"),
   authMe: () => request<AuthResponse>("/api/auth/me"),
@@ -374,7 +410,7 @@ export const api = {
   claimStorefrontHostname: (businessId: string, revision: number, hostname: string) =>
     jsonRequest<StorefrontDraft>("POST", `/api/businesses/${encodeURIComponent(businessId)}/storefront/hostname`, { revision, hostname }),
   publicStorefront: (slug: string, sameOrigin = false) =>
-    request<{ content: StorefrontContent; publishedAt: string; hostnameSlug: string | null }>(
+    request<{ content: StorefrontContent; publishedAt: string; hostnameSlug: string | null; checkoutEnabled: boolean }>(
       `/api/storefronts/${encodeURIComponent(slug)}`, { credentials: "omit" }, sameOrigin ? "" : undefined),
   businesses: () => request<BusinessListResponse>("/api/businesses"),
   business: (businessId: string) => request<BusinessResponse>(`/api/businesses/${businessId}`),

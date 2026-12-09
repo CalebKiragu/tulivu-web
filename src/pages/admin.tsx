@@ -1,3 +1,4 @@
+import { MerchantVerificationQueue } from "./merchant-verification";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -184,6 +185,7 @@ export default function AdminPage() {
         <Records title="Email delivery attempts in the last 24 hours" columns={["Status", "Count"]}
           rows={data.deliveries.map((row) => ({ key: row.status, cells: [label(row.status), row.total] }))} />
       </div>
+        <MerchantVerificationQueue />
       </main>
     </div>
   );
