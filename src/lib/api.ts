@@ -378,10 +378,13 @@ export type MerchantVerificationRow = {
 
 export const api = {
   metaExecution: (campaignId: string) => request<{
-    enabled: boolean; operation?: { status: string; result: { resources?: Record<string, string>; pending?: string | null } };
+    enabled: boolean; deliveryEnabled: boolean; operation?: { status: string; result: { resources?: Record<string, string>; pending?: string | null; delivery?: "ACTIVE" | "PAUSED" | "UNKNOWN"; accountId?: string | null } };
   }>(`/api/campaigns/${encodeURIComponent(campaignId)}/meta-execution`),
   createPausedMetaCampaign: (campaignId: string, data: { version: number; pixelId: string; creativeIds: string[]; reviewedAssets: true }) =>
     jsonRequest("POST", `/api/campaigns/${encodeURIComponent(campaignId)}/meta-execution`, data),
+  changeMetaDelivery: (campaignId: string, action: "activate" | "pause") =>
+    jsonRequest<{ status: "ACTIVE" | "PAUSED" }>("POST", `/api/campaigns/${encodeURIComponent(campaignId)}/meta-delivery`,
+      action === "activate" ? { action, confirmed: true } : { action }),
   merchantVerification: (businessId: string) =>
     request<{ enabled: boolean; status?: string; note?: string }>(`/api/businesses/${encodeURIComponent(businessId)}/verification`),
   submitMerchantVerification: (businessId: string, body: MerchantVerificationInput) =>
