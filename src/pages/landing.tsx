@@ -81,8 +81,11 @@ export default function LandingPage() {
       <main id="main">
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:py-24">
           <div>
-            <h1 className="max-w-[15ch] text-balance text-[clamp(2.65rem,5.5vw,4.6rem)] leading-[1.02] tracking-[-0.035em] text-forest">
-              Put your business <span className="italic">online.</span>
+            <h1 className="max-w-[16ch] text-balance text-[clamp(2.55rem,5.4vw,4.45rem)] leading-[1.02] tracking-[-0.035em] text-forest">
+              Run your business online{" "}
+              <span className="tulivu-stress-free">
+                <em>stress-free</em><span aria-hidden="true" className="tulivu-hero-glitter"><i /><i /><i /></span>
+              </span>.
             </h1>
             <p className="mt-5 max-w-[47ch] text-base leading-7 text-muted sm:text-lg sm:leading-8">
               Publish a storefront customers can visit, then prepare Meta and Google ad campaigns to bring them there.
