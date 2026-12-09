@@ -1,3 +1,4 @@
+import { GoogleAdsAccount } from "@/components/google-ads";
 import { MetaAccount } from "@/components/meta-account";
 import { EmailPreferences } from "@/components/email-preferences";
 import { useEffect, useState } from "react";
@@ -243,7 +244,7 @@ export default function SettingsPage() {
         </Card>
       </div>
 
-      <div data-tour="provider"><MetaAccount /></div>
+      <div data-tour="provider" className="space-y-5"><MetaAccount /><GoogleAdsAccount /></div>
       <EmailPreferences />
 
       <Card className="overflow-hidden">

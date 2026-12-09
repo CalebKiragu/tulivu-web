@@ -5,7 +5,7 @@ import { Button } from "./ui";
 const steps = [
   { path: "/app/businesses", anchor: "business", title: "Add your business", body: "Start with your business name, what you sell, and who you serve. Tulivu uses these details to prepare relevant campaigns." },
   { path: "/app/businesses", anchor: "storefront", title: "Give customers somewhere to go", body: "Open Storefront on your business card to publish a page. You can use that link in your ads or send customers to an existing product page." },
-  { path: "/app/settings", anchor: "provider", title: "Connect an ad account", body: "Use Settings to connect Meta and see available accounts and performance. Google campaign preparation is available while account linking is being built." },
+  { path: "/app/settings", anchor: "provider", title: "Connect an ad account", body: "Use Settings to see which ad providers are available, connect an account, and choose the account for your campaigns." },
   { path: "/app/campaigns", anchor: "campaign", title: "Start your first campaign", body: "Choose New campaign, select your business, and describe the product or storefront you want to promote. Set a budget and review what Tulivu prepares." },
 ] as const;
 

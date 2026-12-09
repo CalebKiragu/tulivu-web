@@ -1,3 +1,4 @@
+import { GoogleAdsExecution } from "@/components/google-ads";
 import { MetaExecution } from "@/components/meta-execution";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -511,6 +512,10 @@ export default function CampaignDetailPage() {
 
       {detail.campaign.channels.includes("meta") && (
         <MetaExecution campaignId={campaignId} version={currentVersion} approved={Boolean(activeApproval) && !qualityStale} />
+      )}
+
+      {detail.campaign.channels.includes("google") && (
+        <GoogleAdsExecution campaignId={campaignId} version={currentVersion} approved={Boolean(activeApproval) && !qualityStale} />
       )}
 
       <Modal

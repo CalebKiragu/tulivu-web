@@ -377,6 +377,20 @@ export type MerchantVerificationRow = {
 };
 
 export const api = {
+  changeGoogleDelivery: (campaignId: string, action: "activate" | "pause") =>
+    jsonRequest<{ status: "ACTIVE" | "PAUSED" }>("POST", `/api/campaigns/${encodeURIComponent(campaignId)}/google-delivery`,
+      action === "activate" ? { action, confirmed: true } : { action }),
+  googleAdsAccount: () => request<{ configured: boolean; connected: boolean; customerId: string | null }>("/api/platforms/google-ads"),
+  googleAdsCustomers: () => request<{ customers: string[] }>("/api/platforms/google-ads/customers"),
+  googleAdsSelect: (customerId: string) => jsonRequest("PUT", "/api/platforms/google-ads/customer", { customerId }),
+  googleAdsDisconnect: () => jsonRequest("POST", "/api/platforms/google-ads/disconnect", {}),
+  googleAdsExecution: (campaignId: string) => request<{
+    enabled: boolean; deliveryEnabled: boolean; operation?: { status: string; result: { campaign?: string; status?: "PAUSED" | "ACTIVE" | "UNKNOWN" } };
+  }>(`/api/campaigns/${encodeURIComponent(campaignId)}/google-execution`),
+  createPausedGoogleCampaign: (campaignId: string, body: {
+    version: number; keywords: string[]; headlines: string[]; descriptions: string[];
+    maxCpcMicros: number; reviewed: true;
+  }) => jsonRequest("POST", `/api/campaigns/${encodeURIComponent(campaignId)}/google-execution`, body),
   metaExecution: (campaignId: string) => request<{
     enabled: boolean; deliveryEnabled: boolean; operation?: { status: string; result: { resources?: Record<string, string>; pending?: string | null; delivery?: "ACTIVE" | "PAUSED" | "UNKNOWN"; accountId?: string | null } };
   }>(`/api/campaigns/${encodeURIComponent(campaignId)}/meta-execution`),
