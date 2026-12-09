@@ -1,0 +1,158 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "react-router-dom";
+import { Button, Callout, Field, Input, PageSkeleton, Textarea, buttonClass } from "@/components/ui";
+import { api, apiErrorMessage, type StorefrontContent, type StorefrontDraft } from "@/lib/api";
+import { useAuth } from "@/lib/queries";
+
+type Block = StorefrontContent["blocks"][number];
+
+function StorefrontView({ content }: { content: StorefrontContent }) {
+  return (
+    <article className="min-w-0 break-words bg-paper text-forest">
+      <header className="space-y-4 bg-forest px-6 py-12 text-ivory sm:px-10">
+        <h1 className="text-balance text-4xl font-semibold tracking-tight text-ivory">{content.name || "Your storefront"}</h1>
+        {content.introduction && <p className="max-w-prose whitespace-pre-wrap">{content.introduction}</p>}
+        <div className="flex flex-wrap gap-4 text-sm font-semibold">
+          {content.whatsapp && <a className="underline focus-visible:outline-ivory" href={`https://wa.me/${content.whatsapp.slice(1)}`}>Enquire on WhatsApp</a>}
+          {content.phone && <a className="underline focus-visible:outline-ivory" href={`tel:${content.phone}`}>Call {content.phone}</a>}
+        </div>
+      </header>
+      {content.blocks.map((block, index) => (
+        <section key={index} className="space-y-2 border-b border-line px-6 py-6 sm:px-10">
+          <h2 className="text-xl font-semibold">{block.title}</h2>
+          {block.type === "product" && block.price && <p className="font-medium">{block.price}</p>}
+          <p className="whitespace-pre-wrap text-muted">{block.description}</p>
+        </section>
+      ))}
+    </article>
+  );
+}
+
+export function PublicStorefront() {
+  const slug = useParams().slug ?? "";
+  const query = useQuery({ queryKey: ["public-storefront", slug], queryFn: () => api.publicStorefront(slug), retry: false });
+  return (
+    <main className="mx-auto max-w-4xl sm:py-8">
+      {query.isPending ? <PageSkeleton /> : query.data
+        ? <StorefrontView content={query.data.content} />
+        : <Callout title="Storefront unavailable">{apiErrorMessage(query.error)}</Callout>}
+    </main>
+  );
+}
+
+export function StorefrontEditor() {
+  const businessId = useParams().businessId ?? "";
+  const role = useAuth().data?.auth.role;
+  const query = useQuery({ queryKey: ["storefront", businessId], queryFn: () => api.storefront(businessId), retry: false });
+  if (query.isPending) return <PageSkeleton />;
+  if (!query.data) return <Callout title="Storefront could not load">{apiErrorMessage(query.error)}</Callout>;
+  if (role !== "owner" && role !== "admin") return (
+    <div className="space-y-4">
+      <Link to="/app/businesses" className="text-sm underline">Businesses</Link>
+      <Callout>Workspace owners and admins can edit and publish the storefront.</Callout>
+      <StorefrontView content={query.data.draft} />
+    </div>
+  );
+  return <Editor key={businessId} businessId={businessId} initial={query.data} />;
+}
+
+function Editor({ businessId, initial }: { businessId: string; initial: StorefrontDraft }) {
+  const cache = useQueryClient();
+  const [saved, setSaved] = useState(initial);
+  const [draft, setDraft] = useState(initial.draft);
+  const [mobile, setMobile] = useState(true);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved.draft);
+  const action = useMutation({
+    mutationFn: async (mode: "save" | "publish" | "unpublish" | "reload") => {
+      if (mode === "reload") return api.storefront(businessId);
+      if (mode === "save") return api.saveStorefront(businessId, saved.revision, draft);
+      return api.setStorefrontPublication(businessId, saved.revision, mode === "publish");
+    },
+    onSuccess: (row, mode) => {
+      setSaved(row);
+      if (mode !== "unpublish") setDraft(row.draft);
+      cache.setQueryData(["storefront", businessId], row);
+      if (row.slug) void cache.invalidateQueries({ queryKey: ["public-storefront", row.slug] });
+    },
+  });
+
+  function updateBlock(index: number, block: Block) {
+    setDraft({ ...draft, blocks: draft.blocks.map((item, position) => position === index ? block : item) });
+  }
+
+  function moveBlock(index: number, target: number) {
+    if (target < 0 || target >= draft.blocks.length || target === index) return;
+    const blocks = [...draft.blocks];
+    const [block] = blocks.splice(index, 1);
+    if (!block) return;
+    blocks.splice(target, 0, block);
+    setDraft({ ...draft, blocks });
+  }
+
+  function addBlock(type: Block["type"]) {
+    const title = { product: "Product or service", about: "About us", location: "Location and hours" }[type];
+    const block: Block = type === "product" ? { type, title, description: "", price: "" } : { type, title, description: "" };
+    setDraft({ ...draft, blocks: [...draft.blocks, block] });
+  }
+
+  return (
+    <main className="space-y-6">
+      <header className="space-y-2">
+        <Link to="/app/businesses" className="text-sm underline">Businesses</Link>
+        <h1 className="text-3xl font-semibold text-forest">Storefront</h1>
+        <p className="text-sm text-muted">
+          {saved.publishedAt ? "Published. New edits stay in the draft until you publish again." : "Build a storefront and publish it when you’re ready."}
+        </p>
+        {saved.slug && saved.publishedAt && <Link to={`/shop/${saved.slug}`} target="_blank" rel="noopener" className="text-sm underline">Open published storefront</Link>}
+      </header>
+      {action.error && <Callout tone="danger">{apiErrorMessage(action.error)} <Button size="sm" variant="secondary" onClick={() => action.mutate("reload")}>Discard edits and reload</Button></Callout>}
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); action.mutate("save"); }}>
+          <fieldset disabled={action.isPending} className="space-y-4">
+            <Field label="Store name" htmlFor="store-name"><Input id="store-name" required maxLength={120} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+            <Field label="Introduction" htmlFor="store-intro"><Textarea id="store-intro" maxLength={2000} value={draft.introduction} onChange={(e) => setDraft({ ...draft, introduction: e.target.value })} /></Field>
+            <Field label="Phone with country code" htmlFor="store-phone"><Input id="store-phone" type="tel" placeholder="+254…" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field>
+            <Field label="WhatsApp with country code" htmlFor="store-whatsapp"><Input id="store-whatsapp" type="tel" placeholder="+254…" value={draft.whatsapp} onChange={(e) => setDraft({ ...draft, whatsapp: e.target.value })} /></Field>
+            <h2 className="text-lg font-semibold text-forest">Page sections</h2>
+            {draft.blocks.map((block, index) => (
+              <section key={index} className="space-y-3 border-t border-line py-4"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => { event.preventDefault(); const from = event.dataTransfer.getData("application/x-tulivu-section"); if (/^\d+$/.test(from)) moveBlock(Number(from), index); }}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span draggable onDragStart={(event) => event.dataTransfer.setData("application/x-tulivu-section", String(index))} className="cursor-grab text-sm font-semibold">Move section</span>
+                  <Button type="button" size="sm" variant="secondary" disabled={index === 0} onClick={() => moveBlock(index, index - 1)}>Up</Button>
+                  <Button type="button" size="sm" variant="secondary" disabled={index === draft.blocks.length - 1} onClick={() => moveBlock(index, index + 1)}>Down</Button>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setDraft({ ...draft, blocks: draft.blocks.filter((_, position) => position !== index) })}>Remove</Button>
+                </div>
+                <Field label="Section title" htmlFor={`title-${index}`}><Input id={`title-${index}`} required maxLength={120} value={block.title} onChange={(e) => updateBlock(index, { ...block, title: e.target.value })} /></Field>
+                <Field label="Description" htmlFor={`description-${index}`}><Textarea id={`description-${index}`} maxLength={2000} value={block.description} onChange={(e) => updateBlock(index, { ...block, description: e.target.value })} /></Field>
+                {block.type === "product" && <Field label="Price and availability" htmlFor={`price-${index}`}><Input id={`price-${index}`} maxLength={60} value={block.price} onChange={(e) => updateBlock(index, { ...block, price: e.target.value })} /></Field>}
+              </section>
+            ))}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" disabled={draft.blocks.length >= 30} onClick={() => addBlock("product")}>Add product or service</Button>
+              <Button type="button" variant="secondary" disabled={draft.blocks.length >= 30} onClick={() => addBlock("about")}>Add about section</Button>
+              <Button type="button" variant="secondary" disabled={draft.blocks.length >= 30} onClick={() => addBlock("location")}>Add location</Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+              <Button type="submit" disabled={!dirty && saved.revision > 0}>Save draft</Button>
+              <Button type="button" variant="secondary" disabled={dirty || saved.revision === 0} onClick={() => action.mutate("publish")}>{saved.publishedAt ? "Publish updates" : "Publish storefront"}</Button>
+              {saved.publishedAt && <Button type="button" variant="secondary" onClick={() => action.mutate("unpublish")}>Unpublish</Button>}
+              <span role="status" className="text-sm text-muted">{action.isPending ? "Working…" : dirty ? "Unsaved changes" : saved.revision ? "Draft saved" : ""}</span>
+            </div>
+          </fieldset>
+        </form>
+        <section className="space-y-3 xl:sticky xl:top-20">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Preview</h2>
+            <button type="button" className={buttonClass({ size: "sm", variant: "secondary" })} onClick={() => setMobile(!mobile)}>{mobile ? "Widen preview" : "Show mobile preview"}</button>
+          </div>
+          <div className={`mx-auto overflow-hidden rounded-xl border border-line ${mobile ? "max-w-[390px]" : ""}`}>
+            <StorefrontView content={draft} />
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

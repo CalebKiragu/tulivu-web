@@ -6,6 +6,8 @@ import { PrivacyPage, TermsPage } from "@/pages/legal";
 import { ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/queries";
 
+const StorefrontEditor = lazy(() => import("@/pages/storefront").then((module) => ({ default: module.StorefrontEditor })));
+const PublicStorefront = lazy(() => import("@/pages/storefront").then((module) => ({ default: module.PublicStorefront })));
 const AdminPage = lazy(() => import("@/pages/admin"));
 const LandingPage = lazy(() => import("@/pages/landing"));
 const AuthPage = lazy(() => import("@/pages/auth"));
@@ -75,11 +77,13 @@ function WorkspaceRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
+      <Route path="/shop/:slug" element={<PublicStorefront />} />
       <Route path="/auth" element={<AuthPage />} />
       <Route element={<RequireWorkspace />}>
         <Route path="/app" element={<AppShell />}>
           <Route index element={<Navigate to="/app/overview" replace />} />
           <Route path="overview" element={<OverviewPage />} />
+          <Route path="businesses/:businessId/storefront" element={<StorefrontEditor />} />
           <Route path="businesses" element={<BusinessesPage />} />
           <Route path="campaigns" element={<CampaignsPage />} />
           <Route path="campaigns/new" element={<NewCampaignPage />} />

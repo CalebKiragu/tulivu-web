@@ -549,6 +549,9 @@ export default function BusinessesPage() {
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                   Edit
                 </button>
+                <Link to={`/app/businesses/${business.id}/storefront`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+                  Storefront
+                </Link>
                 <Link
                   to={`/app/campaigns/new?business=${business.id}`}
                   className={buttonClass({ size: "sm", className: "flex-1" })}

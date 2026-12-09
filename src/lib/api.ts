@@ -339,6 +339,22 @@ export interface ArtifactPatchResponse {
 /* API surface                                                                */
 /* -------------------------------------------------------------------------- */
 
+export type StorefrontContent = {
+  name: string;
+  introduction: string;
+  phone: string;
+  whatsapp: string;
+  blocks: ({ type: "about" | "location"; title: string; description: string }
+    | { type: "product"; title: string; description: string; price: string })[];
+};
+
+export type StorefrontDraft = {
+  slug: string | null;
+  revision: number;
+  publishedAt: string | null;
+  draft: StorefrontContent;
+};
+
 export const api = {
   config: () => request<ConfigResponse>("/api/config"),
   authMe: () => request<AuthResponse>("/api/auth/me"),
@@ -347,6 +363,13 @@ export const api = {
   authLogout: () => jsonRequest<{ ok: boolean }>("POST", "/api/auth/logout", {}),
   overview: () => request<OverviewApiResponse>("/api/overview"),
 
+  storefront: (businessId: string) => request<StorefrontDraft>(`/api/businesses/${encodeURIComponent(businessId)}/storefront`),
+  saveStorefront: (businessId: string, revision: number, draft: StorefrontContent) =>
+    jsonRequest<StorefrontDraft>("PUT", `/api/businesses/${encodeURIComponent(businessId)}/storefront`, { revision, draft }),
+  setStorefrontPublication: (businessId: string, revision: number, publish: boolean) =>
+    jsonRequest<StorefrontDraft>("POST", `/api/businesses/${encodeURIComponent(businessId)}/storefront/publication`, { revision, publish }),
+  publicStorefront: (slug: string) =>
+    request<{ content: StorefrontContent; publishedAt: string }>(`/api/storefronts/${encodeURIComponent(slug)}`, { credentials: "omit" }),
   businesses: () => request<BusinessListResponse>("/api/businesses"),
   business: (businessId: string) => request<BusinessResponse>(`/api/businesses/${businessId}`),
   createBusiness: (input: BusinessInput) => jsonRequest<BusinessResponse>("POST", "/api/businesses", input),

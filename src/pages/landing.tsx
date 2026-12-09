@@ -191,12 +191,12 @@ export default function LandingPage() {
           <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-14 sm:px-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10 lg:pb-28 lg:pt-20">
             <div className="animate-rise">
               <h1 className="max-w-[640px] text-[2.75rem] leading-[1.03] tracking-[-0.03em] text-forest sm:text-[3.65rem]">
-                Grow your business on <span className="italic">autopilot.</span>
+                Your business online. <span className="italic">Your ads handled.</span>
               </h1>
 
               <p className="mt-6 max-w-[560px] text-[15px] leading-7 text-muted">
-                Tulivu handles the work behind your Meta and Google ad campaigns, from strategy and creatives to getting
-                ready to launch, so you can focus on your customers.
+                Create a storefront customers can find and prepare ad campaigns for Meta and Google in one workspace.
+                Spend more time with your customers.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
