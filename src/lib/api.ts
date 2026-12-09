@@ -558,6 +558,7 @@ export interface OpsService {
   id: string;
   businessId: string | null;
   name: string;
+  category: string;
   slug: string;
   durationMinutes: number;
   bufferBeforeMinutes: number;

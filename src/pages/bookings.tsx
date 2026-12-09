@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { BusinessFilter } from "@/components/operations-select";
+import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Card, PageSkeleton, Badge } from "@/components/ui";
 import { useBookings, useBusinesses, useCancelBooking } from "@/lib/queries";
@@ -6,15 +7,12 @@ import type { OpsBooking } from "@/lib/api";
 
 export default function BookingsPage() {
   const businesses = useBusinesses();
-  const [businessId, setBusinessId] = useState("");
+  const [selectedBusiness, setBusinessId] = useState<string>();
+  const businessOptions = businesses.data?.businesses ?? [];
+  const businessId = selectedBusiness ?? businessOptions[0]?.id ?? "";
   const cancel = useCancelBooking();
   const { data, isError, error, isPending } = useBookings(businessId ? { businessId } : {});
   const rows = (data?.bookings ?? []) as OpsBooking[];
-
-  useEffect(() => {
-    const options = businesses.data?.businesses ?? [];
-    if (!businessId && options.length > 0) setBusinessId(options[0]!.id);
-  }, [businesses.data, businessId]);
 
   if (businesses.isPending || isPending) return <PageSkeleton />;
 
@@ -24,17 +22,9 @@ export default function BookingsPage() {
         title="Bookings"
         description="All appointments across your workspace."
         actions={
-          <select
-            aria-label="Filter by business"
-            className="tulivu-input h-9 w-auto"
-            value={businessId}
-            onChange={(event) => setBusinessId(event.target.value)}
-          >
-            <option value="">All businesses</option>
-            {(businesses.data?.businesses ?? []).map((business) => (
-              <option key={business.id} value={business.id}>{business.name}</option>
-            ))}
-          </select>
+          <div className="w-full sm:w-56">
+            <BusinessFilter items={businessOptions} value={businessId} onChange={setBusinessId} />
+          </div>
         }
       />
       {isError ? <p className="text-sm text-clay">Could not load bookings: {error.message}</p> : null}
