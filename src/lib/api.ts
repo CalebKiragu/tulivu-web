@@ -366,6 +366,7 @@ export type StorefrontContent = {
 };
 
 export type StorefrontDraft = {
+  search?: { draft: StorefrontSearch | null; published: StorefrontSearch | null };
   verified?: boolean;
   slug: string | null;
   hostnameSlug: string | null;
@@ -373,6 +374,8 @@ export type StorefrontDraft = {
   publishedAt: string | null;
   draft: StorefrontContent;
 };
+
+export type StorefrontSearch = { keywords: string[]; source: "automatic" | "custom" };
 
 export type MerchantVerificationInput = {
   businessType: "sole_proprietor" | "company";
@@ -451,8 +454,8 @@ export const api = {
     `/api/businesses/${encodeURIComponent(businessId)}/storefront/media`,
     { method: "POST", body: file, headers: { "Content-Type": file.type } },
   ),
-  saveStorefront: (businessId: string, revision: number, draft: StorefrontContent) =>
-    jsonRequest<StorefrontDraft>("PUT", `/api/businesses/${encodeURIComponent(businessId)}/storefront`, { revision, draft }),
+  saveStorefront: (businessId: string, revision: number, draft: StorefrontContent, publish = false) =>
+    jsonRequest<StorefrontDraft>("PUT", `/api/businesses/${encodeURIComponent(businessId)}/storefront`, { revision, draft, publish }),
   setStorefrontPublication: (businessId: string, revision: number, publish: boolean) =>
     jsonRequest<StorefrontDraft>("POST", `/api/businesses/${encodeURIComponent(businessId)}/storefront/publication`, { revision, publish }),
   claimStorefrontHostname: (businessId: string, revision: number, hostname: string) =>

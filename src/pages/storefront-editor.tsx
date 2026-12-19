@@ -5,7 +5,7 @@ import { useCallback, useDeferredValue, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { Button, Callout, Field, Input, PageSkeleton, Select, Textarea, buttonClass } from "@/components/ui";
-import { api, apiErrorMessage, apiUrl, type StorefrontContent, type StorefrontDraft, type StorefrontTheme } from "@/lib/api";
+import { api, apiErrorMessage, apiUrl, type StorefrontContent, type StorefrontDraft, type StorefrontSearch, type StorefrontTheme } from "@/lib/api";
 import { storefrontDomain, storefrontUrl } from "@/lib/storefront-host";
 import { useAuth } from "@/lib/queries";
 import { defaultStorefrontTheme, StorefrontView } from "@/pages/storefront";
@@ -17,6 +17,18 @@ import type { ReactNode } from "react";
 
 type Block = StorefrontContent["blocks"][number];
 type MediaTarget = number | "gallery" | "logo" | "banner";
+
+function SearchTerms({ search, empty }: { search?: StorefrontSearch | null; empty: string }) {
+  if (!search) return <p className="text-sm text-muted">{empty}</p>;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted">{search.source === "automatic" ? "From storefront copy" : "Custom phrases"}</p>
+      {search.keywords.length ? <ul className="flex flex-wrap gap-1.5">
+        {search.keywords.map((keyword) => <li key={keyword} className="max-w-full break-words rounded-full border border-line bg-paper px-2.5 py-1 text-xs text-forest">{keyword}</li>)}
+      </ul> : <p className="text-sm text-muted">No phrases found.</p>}
+    </div>
+  );
+}
 
 function SortableSection({ id, title, locked, onMove, children }: {
   id: string; title: string; locked: boolean; onMove: (offset: number) => void; children: ReactNode;
@@ -118,30 +130,35 @@ function Editor({ businessId, initial, country }: { businessId: string; initial:
   const [keywords, setKeywords] = useState(() => initial.draft.keywords?.join(", ") ?? "");
   const domain = storefrontDomain();
   const searchKeywords = [...new Set(keywords.split(",").map((keyword) => keyword.trim().toLowerCase()).filter(Boolean))];
+  const invalidKeywords = searchKeywords.length > 8 || searchKeywords.some((keyword) => keyword.length < 2 || keyword.length > 64);
+  const nextSearch = searchKeywords.length
+    ? { keywords: searchKeywords, source: "custom" as const }
+    : saved.search?.draft?.source === "automatic" && draft === saved.draft ? saved.search.draft : null;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.draft)
     || searchKeywords.join(",") !== (saved.draft.keywords ?? []).join(",");
   const action = useMutation({
     mutationFn: async (mode: "save" | "publish" | "unpublish" | "reload" | "claim") => {
       if (mode === "reload") return api.storefront(businessId);
       if (mode === "claim") return api.claimStorefrontHostname(businessId, saved.revision, hostname);
-      if (mode === "save") {
-        if (searchKeywords.length > 8 || searchKeywords.some((keyword) => keyword.length < 2 || keyword.length > 64)) {
+      if (mode === "save" || mode === "publish") {
+        if (invalidKeywords) {
           throw new Error("Enter up to eight search phrases, each between 2 and 64 characters.");
         }
-        return api.saveStorefront(businessId, saved.revision, { ...draft, keywords: searchKeywords });
+        return api.saveStorefront(businessId, saved.revision, { ...draft, keywords: searchKeywords }, mode === "publish");
       }
-      return api.setStorefrontPublication(businessId, saved.revision, mode === "publish");
+      return api.setStorefrontPublication(businessId, saved.revision, false);
     },
     onSuccess: (row, mode) => {
-      setSaved((current) => ({ ...row, verified: row.verified ?? current.verified }));
+      const next = { ...row, verified: row.verified ?? saved.verified, search: row.search ?? saved.search };
+      setSaved(next);
       if (mode === "reload") {
         const ids = row.draft.blocks.map(() => crypto.randomUUID());
         setSectionIds(ids);
         setSelectedSection(ids[0]);
       }
-      if (mode === "reload" || mode === "save") setKeywords(row.draft.keywords?.join(", ") ?? "");
+      if (mode === "reload" || mode === "save" || mode === "publish") setKeywords(row.draft.keywords?.join(", ") ?? "");
       if (mode !== "unpublish" && mode !== "claim") setDraft(row.draft);
-      cache.setQueryData(["storefront", businessId], { ...row, verified: row.verified ?? saved.verified });
+      cache.setQueryData(["storefront", businessId], next);
       for (const slug of [row.slug, row.hostnameSlug]) {
         if (slug) void cache.invalidateQueries({ queryKey: ["public-storefront", slug] });
       }
@@ -257,14 +274,44 @@ function Editor({ businessId, initial, country }: { businessId: string; initial:
             requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#title-${unnamed}`)?.reportValidity());
             return;
           }
-          action.mutate("save");
+          const submitter = (event.nativeEvent as SubmitEvent).submitter;
+          action.mutate(submitter?.getAttribute("value") === "publish" ? "publish" : "save");
         }}>
           <fieldset disabled={action.isPending || upload.isPending} className="space-y-4">
             <Field label="Store name" htmlFor="store-name"><Input id="store-name" required maxLength={120} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
             <Field label="Introduction" htmlFor="store-intro"><Textarea id="store-intro" maxLength={2000} value={draft.introduction} onChange={(e) => setDraft({ ...draft, introduction: e.target.value })} /></Field>
-            <Field label="Search keywords" htmlFor="store-keywords" hint="Separate up to eight phrases with commas. Leave blank to use your storefront descriptions.">
-              <Input id="store-keywords" maxLength={528} value={keywords} onChange={(event) => setKeywords(event.target.value)} />
-            </Field>
+            <section className="space-y-4 border-t border-line pt-4" aria-labelledby="store-search-heading">
+              <h2 id="store-search-heading" className="text-lg font-semibold text-forest">Search keywords</h2>
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-forest">Currently published</h3>
+                <SearchTerms search={saved.search?.published} empty="No storefront keywords have been published yet." />
+              </div>
+              <Field label="Draft search phrases" htmlFor="store-keywords" hint="Separate phrases with commas. Leave this blank to generate keywords from your storefront copy.">
+                <Textarea id="store-keywords" rows={2} maxLength={528} value={keywords} aria-invalid={invalidKeywords}
+                  onChange={(event) => setKeywords(event.target.value)} />
+              </Field>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={`text-xs ${invalidKeywords ? "text-red-700" : "text-muted"}`} role="status">
+                  {searchKeywords.length} of 8 custom phrases{invalidKeywords ? ". Use 2–64 characters per phrase." : ""}
+                </span>
+                {saved.search?.published?.keywords.length && !searchKeywords.length ? (
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setKeywords(saved.search?.published?.keywords.join(", ") ?? "")}>Edit current phrases</Button>
+                ) : null}
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-forest">Next publication</h3>
+                <SearchTerms search={invalidKeywords ? null : nextSearch}
+                  empty={invalidKeywords ? "Update the draft phrases before publishing." : "Tulivu will generate phrases from the latest storefront copy."} />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Button type="submit" value="publish" size="sm" variant="secondary" disabled={invalidKeywords}>
+                  Publish storefront changes
+                </Button>
+                <p className="text-xs text-muted" role="status">
+                  {action.isSuccess && action.variables === "publish" && !dirty ? "Published to your storefront." : "Publishes all changes in this draft."}
+                </p>
+              </div>
+            </section>
             <ContactNumber id="store-phone" label="Phone number" country={country} value={draft.phone}
               onChange={(phone) => setDraft({ ...draft, phone })} />
             <ContactNumber id="store-whatsapp" label="WhatsApp number" country={country} value={draft.whatsapp}
@@ -337,10 +384,10 @@ function Editor({ businessId, initial, country }: { businessId: string; initial:
               {mediaField("gallery", draft.gallery ?? [])}
             </section>
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-              <Button type="submit" disabled={!dirty && saved.revision > 0}>Save draft</Button>
-              <Button type="button" variant="secondary" disabled={dirty || saved.revision === 0} onClick={() => action.mutate("publish")}>{saved.publishedAt ? "Publish updates" : "Publish storefront"}</Button>
+              <Button type="submit" disabled={invalidKeywords || (!dirty && saved.revision > 0)}>Save draft</Button>
+              <Button type="submit" value="publish" variant="secondary" disabled={invalidKeywords}>{saved.publishedAt ? "Publish updates" : "Publish storefront"}</Button>
               {saved.publishedAt && <Button type="button" variant="secondary" onClick={() => action.mutate("unpublish")}>Unpublish</Button>}
-              <span role="status" className="text-sm text-muted">{action.isPending ? "Working…" : dirty ? "Unsaved changes" : saved.revision ? "Draft saved" : ""}</span>
+              <span role="status" className="text-sm text-muted">{action.isPending ? "Working…" : dirty ? "Unsaved changes" : action.isSuccess && action.variables === "publish" ? "Published" : saved.revision ? "Draft saved" : ""}</span>
             </div>
           </fieldset>
         </form>
