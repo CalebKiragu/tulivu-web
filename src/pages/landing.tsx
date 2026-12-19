@@ -1,3 +1,4 @@
+import { landingQuestions } from "@/lib/landing-search";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, Globe2, Megaphone, Store } from "lucide-react";
 import { Wordmark } from "@/components/brand";
@@ -134,6 +135,18 @@ export default function LandingPage() {
               <li className="flex items-start gap-3"><Check className="mt-1 h-4 w-4 shrink-0 text-gold" aria-hidden /> Review your budget, messaging and creative before approving.</li>
             </ul>
           </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16" aria-labelledby="landing-questions">
+          <h2 id="landing-questions" className="text-3xl text-forest sm:text-4xl">Frequently asked questions</h2>
+          <dl className="mt-5 max-w-3xl divide-y divide-line border-y border-line">
+            {landingQuestions.map(({ question, answer }) => (
+              <div key={question} className="py-4">
+                <dt className="font-semibold text-forest">{question}</dt>
+                <dd className="mt-2 text-sm leading-6 text-muted">{answer}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         <section className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-4 py-12 sm:px-6 sm:py-16">

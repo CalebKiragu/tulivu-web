@@ -12,7 +12,11 @@ export function storefrontSubdomain() {
 }
 
 export function storefrontUrl(slug: string, hostnameSlug?: string | null) {
-  return enabled && hostnameSlug ? `https://${hostnameSlug}.${domain}/` : `/shop/${encodeURIComponent(hostnameSlug || slug)}`;
+  return storefrontSubdomainUrl(hostnameSlug) ?? `/shop/${encodeURIComponent(hostnameSlug || slug)}`;
+}
+
+export function storefrontSubdomainUrl(hostnameSlug?: string | null) {
+  return enabled && hostnameSlug ? `https://${hostnameSlug}.${domain}/` : null;
 }
 
 export function storefrontDomain() {

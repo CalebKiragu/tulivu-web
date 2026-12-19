@@ -1,15 +1,16 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { AppShell, ScrollToTop } from "@/components/app-shell";
 import { Button, PageSkeleton } from "@/components/ui";
 import { PrivacyPage, TermsPage } from "@/pages/legal";
-import { ApiClientError } from "@/lib/api";
+import { api, ApiClientError } from "@/lib/api";
 import { storefrontSubdomain } from "@/lib/storefront-host";
 import { useAuth } from "@/lib/queries";
 
 const MerchantVerification = lazy(() => import("@/pages/merchant-verification").then((module) => ({ default: module.MerchantVerificationPage })));
 const PaymentReturn = lazy(() => import("@/pages/storefront").then((module) => ({ default: module.PaymentReturn })));
-const StorefrontEditor = lazy(() => import("@/pages/storefront").then((module) => ({ default: module.StorefrontEditor })));
+const StorefrontEditor = lazy(() => import("@/pages/storefront-editor").then((module) => ({ default: module.StorefrontEditor })));
 const PublicStorefront = lazy(() => import("@/pages/storefront").then((module) => ({ default: module.PublicStorefront })));
 const AdminPage = lazy(() => import("@/pages/admin"));
 const LandingPage = lazy(() => import("@/pages/landing"));
@@ -74,6 +75,24 @@ function RequirePlatformAdmin() {
   return <Outlet />;
 }
 
+function StorefrontEntry() {
+  const { slug = "" } = useParams();
+  const auth = useAuth();
+  const account = auth.data?.auth;
+  const canEdit = account?.role === "owner" || account?.role === "admin";
+  const editor = useQuery({
+    queryKey: ["storefront-editor", account?.userId, account?.ownerId, slug],
+    queryFn: () => api.storefrontEditor(slug),
+    enabled: canEdit && Boolean(slug),
+    retry: false,
+  });
+  if (auth.isPending || (canEdit && editor.isPending)) return <RouteFallback />;
+  if (canEdit && editor.data) {
+    return <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8"><StorefrontEditor businessId={editor.data.businessId} /></div>;
+  }
+  return <PublicStorefront />;
+}
+
 function WorkspaceRoutes() {
   return (
     <Routes>
@@ -81,7 +100,7 @@ function WorkspaceRoutes() {
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/payment/return" element={<PaymentReturn />} />
-      <Route path="/shop/:slug" element={<PublicStorefront />} />
+      <Route path="/shop/:slug" element={<StorefrontEntry />} />
       <Route path="/auth" element={<AuthPage />} />
       <Route element={<RequireWorkspace />}>
         <Route path="/app" element={<AppShell />}>

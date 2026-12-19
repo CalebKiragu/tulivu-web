@@ -341,17 +341,32 @@ export interface ArtifactPatchResponse {
 /* API surface                                                                */
 /* -------------------------------------------------------------------------- */
 
+export type StorefrontTheme = {
+  accent: string;
+  surface: string;
+  font: "classic" | "sans" | "serif";
+  scale: "compact" | "standard" | "large";
+  alignment: "start" | "center" | "end";
+  galleryPosition: "before" | "after";
+  bannerPosition: "top" | "center" | "bottom";
+};
+
+type StorefrontSection = { title: string; description: string; media?: string[]; layout?: "below" | "above" | "side" };
 export type StorefrontContent = {
   gallery?: string[];
+  logo?: string;
+  banner?: string;
+  keywords?: string[];
+  theme?: StorefrontTheme;
   name: string;
   introduction: string;
   phone: string;
   whatsapp: string;
-  blocks: ({ type: "about" | "location"; title: string; description: string; media?: string[] }
-    | { type: "product"; title: string; description: string; price: string; amountMinor?: number; media?: string[] })[];
+  blocks: (StorefrontSection & ({ type: "about" | "location" } | { type: "product"; price: string; amountMinor?: number }))[];
 };
 
 export type StorefrontDraft = {
+  verified?: boolean;
   slug: string | null;
   hostnameSlug: string | null;
   revision: number;
@@ -431,6 +446,7 @@ export const api = {
   overview: () => request<OverviewApiResponse>("/api/overview"),
 
   storefront: (businessId: string) => request<StorefrontDraft>(`/api/businesses/${encodeURIComponent(businessId)}/storefront`),
+  storefrontEditor: (slug: string) => request<{ businessId: string }>(`/api/storefront-editor/${encodeURIComponent(slug)}`),
   uploadStorefrontMedia: (businessId: string, file: File) => request<{ id: string }>(
     `/api/businesses/${encodeURIComponent(businessId)}/storefront/media`,
     { method: "POST", body: file, headers: { "Content-Type": file.type } },
@@ -442,7 +458,7 @@ export const api = {
   claimStorefrontHostname: (businessId: string, revision: number, hostname: string) =>
     jsonRequest<StorefrontDraft>("POST", `/api/businesses/${encodeURIComponent(businessId)}/storefront/hostname`, { revision, hostname }),
   publicStorefront: (slug: string, sameOrigin = false) =>
-    request<{ content: StorefrontContent; publishedAt: string; hostnameSlug: string | null; checkoutEnabled: boolean }>(
+    request<{ content: StorefrontContent; publishedAt: string; hostnameSlug: string | null; checkoutEnabled: boolean; verified: boolean }>(
       `/api/storefronts/${encodeURIComponent(slug)}`, { credentials: "omit" }, sameOrigin ? "" : undefined),
   businesses: () => request<BusinessListResponse>("/api/businesses"),
   business: (businessId: string) => request<BusinessResponse>(`/api/businesses/${businessId}`),
