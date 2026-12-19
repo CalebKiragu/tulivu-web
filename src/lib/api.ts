@@ -103,7 +103,7 @@ export interface AuthContext {
   ownerId: string;
   role: "owner" | "admin" | "staff" | "viewer";
   tourPending?: boolean;
-  user: { id: string; email: string; displayName: string };
+  user: { id: string; email: string; displayName: string; countryCode?: string | null };
   organization: { id: string; name: string; slug: string; timezone: string; ownerId: string };
 }
 
@@ -118,6 +118,7 @@ export interface AuthLoginInput {
 }
 
 export interface AuthRegisterInput extends AuthLoginInput {
+  countryCode?: string;
   displayName: string;
   organizationName: string;
   timezone?: string;
@@ -341,12 +342,13 @@ export interface ArtifactPatchResponse {
 /* -------------------------------------------------------------------------- */
 
 export type StorefrontContent = {
+  gallery?: string[];
   name: string;
   introduction: string;
   phone: string;
   whatsapp: string;
-  blocks: ({ type: "about" | "location"; title: string; description: string }
-    | { type: "product"; title: string; description: string; price: string; amountMinor?: number })[];
+  blocks: ({ type: "about" | "location"; title: string; description: string; media?: string[] }
+    | { type: "product"; title: string; description: string; price: string; amountMinor?: number; media?: string[] })[];
 };
 
 export type StorefrontDraft = {
@@ -429,6 +431,10 @@ export const api = {
   overview: () => request<OverviewApiResponse>("/api/overview"),
 
   storefront: (businessId: string) => request<StorefrontDraft>(`/api/businesses/${encodeURIComponent(businessId)}/storefront`),
+  uploadStorefrontMedia: (businessId: string, file: File) => request<{ id: string }>(
+    `/api/businesses/${encodeURIComponent(businessId)}/storefront/media`,
+    { method: "POST", body: file, headers: { "Content-Type": file.type } },
+  ),
   saveStorefront: (businessId: string, revision: number, draft: StorefrontContent) =>
     jsonRequest<StorefrontDraft>("PUT", `/api/businesses/${encodeURIComponent(businessId)}/storefront`, { revision, draft }),
   setStorefrontPublication: (businessId: string, revision: number, publish: boolean) =>

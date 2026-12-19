@@ -502,9 +502,9 @@ export default function BusinessesPage() {
           />
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map((business) => (
-            <Card key={business.id} className="flex flex-col p-5">
+            <Card key={business.id} className="flex min-w-0 flex-col p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-sm font-semibold text-gold">
@@ -554,10 +554,10 @@ export default function BusinessesPage() {
                 </Link>
                 <Link
                   to={`/app/campaigns/new?business=${business.id}`}
-                  className={buttonClass({ size: "sm", className: "flex-1" })}
+                  className={buttonClass({ size: "sm", className: "min-w-max flex-1 gap-2 whitespace-nowrap" })}
                 >
                   New campaign
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 </Link>
               </div>
             </Card>

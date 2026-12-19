@@ -1,14 +1,16 @@
+import { ContactNumber, MediaGrid } from "@/components/storefront-fields";
+import { detectedCountry } from "@/lib/countries";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Button, Callout, Field, Input, PageSkeleton, Textarea, buttonClass } from "@/components/ui";
-import { api, apiErrorMessage, type StorefrontContent, type StorefrontDraft } from "@/lib/api";
+import { api, apiErrorMessage, apiUrl, type StorefrontContent, type StorefrontDraft } from "@/lib/api";
 import { storefrontDomain, storefrontUrl } from "@/lib/storefront-host";
 import { useAuth } from "@/lib/queries";
 
 type Block = StorefrontContent["blocks"][number];
 
-function StorefrontView({ content, checkout }: { content: StorefrontContent; checkout?: { slug: string; publishedAt: string; sameOrigin: boolean } }) {
+function StorefrontView({ content, checkout, mediaUrl }: { content: StorefrontContent; mediaUrl?: (id: string) => string; checkout?: { slug: string; publishedAt: string; sameOrigin: boolean } }) {
   return (
     <article className="min-w-0 break-words bg-paper text-forest">
       <header className="space-y-4 bg-forest px-6 py-12 text-ivory sm:px-10">
@@ -24,11 +26,18 @@ function StorefrontView({ content, checkout }: { content: StorefrontContent; che
           <h2 className="text-xl font-semibold">{block.title}</h2>
           {block.type === "product" && block.price && <p className="font-medium">{block.price}</p>}
           <p className="whitespace-pre-wrap text-muted">{block.description}</p>
+          {mediaUrl && <MediaGrid ids={block.media ?? []} url={mediaUrl} />}
           {checkout && block.type === "product" && block.amountMinor !== undefined && (
             <CheckoutButton {...checkout} index={index} amountMinor={block.amountMinor} />
           )}
         </section>
       ))}
+      {mediaUrl && Boolean(content.gallery?.length) && (
+        <section className="space-y-4 px-6 py-8 sm:px-10">
+          <h2 className="text-xl font-semibold">Gallery</h2>
+          <MediaGrid ids={content.gallery ?? []} url={mediaUrl} />
+        </section>
+      )}
     </article>
   );
 }
@@ -44,7 +53,10 @@ export function PublicStorefront({ hostSlug }: { hostSlug?: string } = {}) {
   return (
     <main className="mx-auto max-w-4xl sm:py-8">
       {query.isPending ? <PageSkeleton /> : query.data
-        ? <StorefrontView content={query.data.content} checkout={query.data.checkoutEnabled ? {
+        ? <StorefrontView content={query.data.content} mediaUrl={(id) => {
+          const path = `/api/storefronts/${encodeURIComponent(slug)}/media/${id}`;
+          return hostSlug ? path : apiUrl(path);
+        }} checkout={query.data.checkoutEnabled ? {
           slug, publishedAt: query.data.publishedAt, sameOrigin: Boolean(hostSlug),
         } : undefined} />
         : <Callout title="Storefront unavailable">{apiErrorMessage(query.error)}</Callout>}
@@ -94,7 +106,8 @@ export function PaymentReturn() {
 
 export function StorefrontEditor() {
   const businessId = useParams().businessId ?? "";
-  const role = useAuth().data?.auth.role;
+  const auth = useAuth().data?.auth;
+  const role = auth?.role;
   const query = useQuery({ queryKey: ["storefront", businessId], queryFn: () => api.storefront(businessId), retry: false });
   if (query.isPending) return <PageSkeleton />;
   if (!query.data) return <Callout title="Storefront could not load">{apiErrorMessage(query.error)}</Callout>;
@@ -102,13 +115,13 @@ export function StorefrontEditor() {
     <div className="space-y-4">
       <Link to="/app/businesses" className="text-sm underline">Businesses</Link>
       <Callout>Workspace owners and admins can edit and publish the storefront.</Callout>
-      <StorefrontView content={query.data.draft} />
+      <StorefrontView content={query.data.draft} mediaUrl={(id) => apiUrl(`/api/businesses/${businessId}/storefront/media/${id}`)} />
     </div>
   );
-  return <Editor key={businessId} businessId={businessId} initial={query.data} />;
+  return <Editor key={businessId} businessId={businessId} initial={query.data} country={auth?.user.countryCode ?? detectedCountry()} />;
 }
 
-function Editor({ businessId, initial }: { businessId: string; initial: StorefrontDraft }) {
+function Editor({ businessId, initial, country }: { businessId: string; initial: StorefrontDraft; country: string }) {
   const cache = useQueryClient();
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(initial.draft);
@@ -131,12 +144,43 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
     },
   });
 
+  const mediaUrl = (id: string) => apiUrl(`/api/businesses/${businessId}/storefront/media/${id}`);
+  const upload = useMutation({
+    mutationFn: ({ file }: { file: File; target: number | "gallery" }) => {
+      const limit = file.type.startsWith("video/") ? 24 : 8;
+      if (file.size > limit * 1024 * 1024) throw new Error(`Choose a file no larger than ${limit} MB.`);
+      return api.uploadStorefrontMedia(businessId, file);
+    },
+    onSuccess: ({ id }, { target }) => setDraft((current) => target === "gallery"
+      ? { ...current, gallery: [...(current.gallery ?? []), id] }
+      : { ...current, blocks: current.blocks.map((block, index) => index === target
+        ? { ...block, media: [...(block.media ?? []), id] } : block) }),
+  });
+  const mediaField = (target: number | "gallery", ids: string[]) => (
+    <div className="space-y-2">
+      <Field label={target === "gallery" ? "Gallery media" : "Section media"} htmlFor={`media-${target}`}
+        hint="JPEG, PNG or WebP up to 8 MB. MP4 or WebM up to 24 MB. Eight files per section.">
+        <Input id={`media-${target}`} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+          disabled={ids.length >= 8 || upload.isPending} onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) upload.mutate({ file, target });
+          }} />
+      </Field>
+      <MediaGrid ids={ids} url={mediaUrl} onRemove={(id) => {
+        const remaining = ids.filter((value) => value !== id);
+        if (target === "gallery") setDraft({ ...draft, gallery: remaining });
+        else if (draft.blocks[target]) updateBlock(target, { ...draft.blocks[target], media: remaining });
+      }} />
+    </div>
+  );
+
   function updateBlock(index: number, block: Block) {
     setDraft({ ...draft, blocks: draft.blocks.map((item, position) => position === index ? block : item) });
   }
 
   function moveBlock(index: number, target: number) {
-    if (target < 0 || target >= draft.blocks.length || target === index) return;
+    if (upload.isPending || target < 0 || target >= draft.blocks.length || target === index) return;
     const blocks = [...draft.blocks];
     const [block] = blocks.splice(index, 1);
     if (!block) return;
@@ -164,13 +208,18 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
       {
         <section className="space-y-2 border-y border-line py-4" aria-labelledby="storefront-address">
           <h2 id="storefront-address" className="text-lg font-semibold">Storefront address</h2>
-          {saved.hostnameSlug ? <p className="text-sm">{domain ? `${saved.hostnameSlug}.${domain}` : `/shop/${saved.hostnameSlug}`}</p> : (
-            <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); action.mutate("claim"); }}>
-              <Field label="Reserve a name" htmlFor="storefront-hostname" hint={domain ? `Your published address will end in .${domain}.` : "Choose a short, distinctive name for your storefront address."}>
+          {saved.hostnameSlug ? (
+            <div className="space-y-1">
+              <p className="break-all text-sm font-semibold">{saved.hostnameSlug}.{domain ?? "tulivu.app"}</p>
+              {!domain && <p className="text-xs text-muted">The subdomain will open once storefront hosting is active.</p>}
+            </div>
+          ) : (
+            <form className="max-w-md space-y-3" onSubmit={(event) => { event.preventDefault(); action.mutate("claim"); }}>
+              <Field label="Reserve a name" htmlFor="storefront-hostname" hint={`Your storefront address will end in .${domain ?? "tulivu.app"}.`}>
                 <Input id="storefront-hostname" required minLength={3} maxLength={32} value={hostname} onChange={(event) => setHostname(event.target.value)} />
               </Field>
               <Button type="submit" variant="secondary" disabled={!saved.revision || action.isPending}>Reserve address</Button>
-              {!saved.revision && <p className="text-sm text-muted">Save a draft before reserving an address.</p>}
+              {!saved.revision && <p className="mt-1 text-xs text-muted">Save a draft before reserving an address.</p>}
             </form>
           )}
         </section>
@@ -178,18 +227,22 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
       {action.error && <Callout tone="danger">{apiErrorMessage(action.error)} <Button size="sm" variant="secondary" onClick={() => action.mutate("reload")}>Discard edits and reload</Button></Callout>}
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); action.mutate("save"); }}>
-          <fieldset disabled={action.isPending} className="space-y-4">
+          <fieldset disabled={action.isPending || upload.isPending} className="space-y-4">
             <Field label="Store name" htmlFor="store-name"><Input id="store-name" required maxLength={120} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
             <Field label="Introduction" htmlFor="store-intro"><Textarea id="store-intro" maxLength={2000} value={draft.introduction} onChange={(e) => setDraft({ ...draft, introduction: e.target.value })} /></Field>
-            <Field label="Phone with country code" htmlFor="store-phone"><Input id="store-phone" type="tel" placeholder="+254…" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field>
-            <Field label="WhatsApp with country code" htmlFor="store-whatsapp"><Input id="store-whatsapp" type="tel" placeholder="+254…" value={draft.whatsapp} onChange={(e) => setDraft({ ...draft, whatsapp: e.target.value })} /></Field>
+            <ContactNumber id="store-phone" label="Phone number" country={country} value={draft.phone}
+              onChange={(phone) => setDraft({ ...draft, phone })} />
+            <ContactNumber id="store-whatsapp" label="WhatsApp number" country={country} value={draft.whatsapp}
+              onChange={(whatsapp) => setDraft({ ...draft, whatsapp })} />
+            {upload.isPending && <p role="status" className="text-sm text-muted">Uploading media…</p>}
+            {upload.error && <Callout tone="danger">{apiErrorMessage(upload.error)}</Callout>}
             <h2 className="text-lg font-semibold text-forest">Page sections</h2>
             {draft.blocks.map((block, index) => (
               <section key={index} className="space-y-3 border-t border-line py-4"
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => { event.preventDefault(); const from = event.dataTransfer.getData("application/x-tulivu-section"); if (/^\d+$/.test(from)) moveBlock(Number(from), index); }}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span draggable onDragStart={(event) => event.dataTransfer.setData("application/x-tulivu-section", String(index))} className="cursor-grab text-sm font-semibold">Move section</span>
+                  <span draggable={!upload.isPending} onDragStart={(event) => event.dataTransfer.setData("application/x-tulivu-section", String(index))} className="cursor-grab text-sm font-semibold">Move section</span>
                   <Button type="button" size="sm" variant="secondary" disabled={index === 0} onClick={() => moveBlock(index, index - 1)}>Up</Button>
                   <Button type="button" size="sm" variant="secondary" disabled={index === draft.blocks.length - 1} onClick={() => moveBlock(index, index + 1)}>Down</Button>
                   <Button type="button" size="sm" variant="secondary" onClick={() => setDraft({ ...draft, blocks: draft.blocks.filter((_, position) => position !== index) })}>Remove</Button>
@@ -202,6 +255,7 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
                     value={block.amountMinor === undefined ? "" : block.amountMinor / 100}
                     onChange={(event) => updateBlock(index, { ...block, amountMinor: event.target.value === "" ? undefined : Math.round(Number(event.target.value) * 100) })} />
                 </Field>}
+                {mediaField(index, block.media ?? [])}
               </section>
             ))}
             <div className="flex flex-wrap gap-2">
@@ -209,6 +263,10 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
               <Button type="button" variant="secondary" disabled={draft.blocks.length >= 30} onClick={() => addBlock("about")}>Add about section</Button>
               <Button type="button" variant="secondary" disabled={draft.blocks.length >= 30} onClick={() => addBlock("location")}>Add location</Button>
             </div>
+            <section className="space-y-3 border-t border-line pt-4">
+              <h2 className="text-lg font-semibold text-forest">Gallery</h2>
+              {mediaField("gallery", draft.gallery ?? [])}
+            </section>
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
               <Button type="submit" disabled={!dirty && saved.revision > 0}>Save draft</Button>
               <Button type="button" variant="secondary" disabled={dirty || saved.revision === 0} onClick={() => action.mutate("publish")}>{saved.publishedAt ? "Publish updates" : "Publish storefront"}</Button>
@@ -223,7 +281,7 @@ function Editor({ businessId, initial }: { businessId: string; initial: Storefro
             <button type="button" className={buttonClass({ size: "sm", variant: "secondary" })} onClick={() => setMobile(!mobile)}>{mobile ? "Widen preview" : "Show mobile preview"}</button>
           </div>
           <div className={`mx-auto overflow-hidden rounded-xl border border-line ${mobile ? "max-w-[390px]" : ""}`}>
-            <StorefrontView content={draft} />
+            <StorefrontView content={draft} mediaUrl={mediaUrl} />
           </div>
         </section>
       </div>

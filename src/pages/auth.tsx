@@ -1,3 +1,4 @@
+import { countries, detectedCountry } from "@/lib/countries";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Wordmark } from "@/components/brand";
@@ -8,14 +9,14 @@ import { apiUrl } from "@/lib/api";
 type Mode = "login" | "register";
 
 const emptyLogin = { email: "", password: "" };
-const emptyRegister = { email: "", password: "", displayName: "", organizationName: "" };
+const emptyRegister = { email: "", password: "", displayName: "", organizationName: "", countryCode: "" };
 
 export default function AuthPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<Mode>(searchParams.get("mode") === "register" ? "register" : "login");
   const [loginForm, setLoginForm] = useState(emptyLogin);
-  const [registerForm, setRegisterForm] = useState(emptyRegister);
+  const [registerForm, setRegisterForm] = useState<typeof emptyRegister>(() => ({ ...emptyRegister, countryCode: detectedCountry() }));
   const login = useLogin();
   const register = useRegister();
   const config = useConfig();
@@ -78,6 +79,13 @@ export default function AuthPage() {
                     required
                   />
                 </Field>
+                <Field label="Country of residence" htmlFor="country-of-residence">
+                  <select id="country-of-residence" className="tulivu-input" autoComplete="country" required value={registerForm.countryCode}
+                    onChange={(event) => setRegisterForm({ ...registerForm, countryCode: event.target.value })}>
+                    <option value="">Select a country</option>
+                    {countries.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+                  </select>
+                </Field>
               </>
             ) : null}
 
@@ -132,8 +140,14 @@ export default function AuthPage() {
                 </div>
                 <div className="flex items-center justify-center gap-3">
                   <a
-                    href={apiUrl(`/api/auth/google?${new URLSearchParams({ returnTo })}`)}
+                    href={apiUrl(`/api/auth/google?${new URLSearchParams({ returnTo, ...(mode === "register" && registerForm.countryCode ? { countryCode: registerForm.countryCode } : {}) })}`)}
                     aria-label="Continue with Google"
+                    aria-disabled={mode === "register" && !registerForm.countryCode}
+                    onClick={(event) => {
+                      if (mode !== "register" || registerForm.countryCode) return;
+                      event.preventDefault();
+                      document.getElementById("country-of-residence")?.focus();
+                    }}
                     className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-paper text-forest shadow-soft transition hover:-translate-y-0.5 hover:border-forest/40 hover:bg-ivory"
                   >
                     <svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true">
