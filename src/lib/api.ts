@@ -45,6 +45,15 @@ export function apiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
 }
 
+let redirectingToLogin = false;
+function redirectExpiredSession(status: number, code?: string) {
+  if (status !== 401 || code !== "unauthorized" || redirectingToLogin) return;
+  const { pathname, search, hash } = window.location;
+  if (pathname !== "/admin" && pathname !== "/app" && !pathname.startsWith("/app/")) return;
+  redirectingToLogin = true;
+  window.location.replace(`/auth?${new URLSearchParams({ returnTo: pathname + search + hash, reason: "session-expired" })}`);
+}
+
 async function request<T>(path: string, init: RequestInit = {}, baseUrl = API_BASE_URL): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     credentials: API_BASE_URL ? "include" : "same-origin",
@@ -59,6 +68,7 @@ async function request<T>(path: string, init: RequestInit = {}, baseUrl = API_BA
     } catch {
       body = null;
     }
+    if (init.credentials !== "omit") redirectExpiredSession(response.status, body?.error?.code);
     throw new ApiClientError(
       body?.error?.message ?? `Request failed with status ${response.status}.`,
       response.status,
@@ -442,10 +452,12 @@ export const api = {
     request<{ status: string }>(`/api/payments/${encodeURIComponent(reference)}`, { credentials: "omit" }),
   dismissProductTour: () => jsonRequest<void>("POST", "/api/auth/product-tour/dismiss", {}),
   config: () => request<ConfigResponse>("/api/config"),
-  authMe: () => request<AuthResponse>("/api/auth/me"),
+  authMe: () => request<AuthResponse>("/api/auth/me", { cache: "no-store" }),
   authLogin: (input: AuthLoginInput) => jsonRequest<AuthResponse>("POST", "/api/auth/login", input),
   authRegister: (input: AuthRegisterInput) => jsonRequest<AuthResponse>("POST", "/api/auth/register", input),
-  authLogout: () => jsonRequest<{ ok: boolean }>("POST", "/api/auth/logout", {}),
+  authLogout: () => request<{ ok: boolean }>("/api/auth/logout", {
+    method: "POST", body: "{}", signal: AbortSignal.timeout(10_000),
+  }),
   overview: () => request<OverviewApiResponse>("/api/overview"),
 
   storefront: (businessId: string) => request<StorefrontDraft>(`/api/businesses/${encodeURIComponent(businessId)}/storefront`),
@@ -688,6 +700,7 @@ export async function downloadCampaignExport(
     let message = "The campaign export could not be generated.";
     try {
       const body = (await response.json()) as ApiErrorBody;
+      redirectExpiredSession(response.status, body.error.code);
       message = body.error.message;
     } catch {
       // Keep the fallback message.

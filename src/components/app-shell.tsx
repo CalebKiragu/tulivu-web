@@ -267,15 +267,12 @@ export function AppShell() {
                   </span>
                   <IconButton
                     label="Sign out"
-                    onClick={() =>
-                      logout.mutate(undefined, {
-                        onSuccess: () => navigate("/auth", { replace: true }),
-                      })
-                    }
+                    onClick={() => logout.mutate()}
                     disabled={logout.isPending}
                   >
                     <LogOut className="h-4 w-4" aria-hidden />
                   </IconButton>
+                  {logout.isError && <span role="alert" className="text-xs text-clay">Sign-out failed. Try again.</span>}
                 </div>
               ) : (
                 <Link to="/auth" className={buttonClass({ variant: "secondary", size: "md", className: "h-9 px-3.5" })}>

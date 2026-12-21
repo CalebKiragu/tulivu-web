@@ -56,6 +56,9 @@ export default function AuthPage() {
             ))}
           </div>
 
+          {searchParams.get("reason") === "session-expired" && (
+            <p role="status" className="mt-4 text-sm text-muted">Your session expired. Sign in to pick up where you left off.</p>
+          )}
           <form className="mt-6 space-y-4" onSubmit={submit}>
             {mode === "register" ? (
               <>

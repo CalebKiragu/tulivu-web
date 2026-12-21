@@ -56,6 +56,7 @@ export function useAuth(enabled = true) {
     enabled,
     retry: false,
     staleTime: 5 * 60_000,
+    refetchOnWindowFocus: "always",
   });
 }
 
@@ -80,13 +81,9 @@ export function useRegister() {
 }
 
 export function useLogout() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: api.authLogout,
-    onSuccess: () => {
-      queryClient.setQueryData(queryKeys.auth, null);
-      void queryClient.clear();
-    },
+    onSuccess: () => window.location.replace("/auth"),
   });
 }
 
