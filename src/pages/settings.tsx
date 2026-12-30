@@ -1,3 +1,4 @@
+import { WorkspaceBilling } from "@/components/workspace-billing";
 import { GoogleAdsAccount } from "@/components/google-ads";
 import { MetaAccount } from "@/components/meta-account";
 import { EmailPreferences } from "@/components/email-preferences";
@@ -245,6 +246,7 @@ export default function SettingsPage() {
       </div>
 
       <div data-tour="provider" className="space-y-5"><MetaAccount /><GoogleAdsAccount /></div>
+      <WorkspaceBilling />
       <EmailPreferences />
 
       <Card className="overflow-hidden">

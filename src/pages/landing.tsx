@@ -1,25 +1,82 @@
-import { landingQuestions } from "@/lib/landing-search";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/queries";
+import { landingHero, landingQuestions, landingSteps } from "@/lib/landing-search";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, Globe2, Megaphone, Store } from "lucide-react";
+import { ArrowRight, Building2, Check, Globe2, MapPin, Megaphone, Store } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { buttonClass } from "@/components/ui";
 
 const signup = "/auth?mode=register&returnTo=%2Fapp%2Fbusinesses";
 
-const steps = [
-  {
-    title: "Add your business",
-    description: "Tell Tulivu what you sell, who you serve and where customers can reach you.",
-  },
-  {
-    title: "Publish a storefront",
-    description: "Give people one link to see your products or services and get in touch.",
-  },
-  {
-    title: "Prepare your first campaign",
-    description: "Choose what to promote and set a budget. Tulivu prepares the strategy, copy and creative for you to review.",
-  },
-];
+const journeyStops = [
+  { Icon: Building2, position: "ml-[8%] -rotate-3 self-start border-line bg-paper text-forest", icon: "bg-sage text-forest" },
+  { Icon: Store, position: "mr-[5%] rotate-3 self-end border-gold bg-[#f3e8c3] text-forest", icon: "bg-paper text-forest" },
+  { Icon: Megaphone, position: "ml-[13%] -rotate-2 self-start border-forest bg-forest text-ivory", icon: "bg-ivory/15 text-gold" },
+] as const;
+
+function JourneyMarker() {
+  return <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-gold bg-paper px-2 py-1 text-xs font-semibold text-forest">
+    <MapPin className="size-3.5 text-leaf" aria-hidden /> You are here
+  </span>;
+}
+
+function LaunchJourney() {
+  const auth = useAuth();
+  const account = auth.data?.auth;
+  const progress = useQuery({
+    queryKey: ["workspace-journey", account?.userId, account?.ownerId],
+    queryFn: api.workspaceJourney,
+    enabled: Boolean(account),
+    retry: false,
+  });
+  const stage = progress.data?.stage ?? 0;
+  const business = progress.data?.businessId;
+  const [label, href] = !account ? ["Get started", signup]
+    : stage === 1 && business ? ["Publish your storefront", `/app/businesses/${encodeURIComponent(business)}/storefront`]
+    : stage === 2 && business ? ["Start a campaign", `/app/campaigns/new?business=${encodeURIComponent(business)}`]
+    : stage === 3 ? ["Open your workspace", "/app/overview"] : ["Add your business", "/app/businesses"];
+
+  return (
+    <div id="how-it-works" aria-label="Your launch journey" className="mt-6 max-w-lg scroll-mt-4">
+      {stage === 0 && <JourneyMarker />}
+      <div className="relative isolate mt-1">
+        <svg aria-hidden="true" viewBox="0 0 500 220" preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 -z-10 size-full overflow-visible">
+          <path d="M22 0V42H156Q233 42 272 80T377 112C499 112 468 179 326 179H153"
+            fill="none" stroke="#b9a36a" strokeWidth="2" strokeLinecap="round" strokeDasharray="3 7" vectorEffect="non-scaling-stroke" />
+          <circle cx="22" cy="42" r="5" fill="#d9c58d" stroke="#173d35" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+          <path d="m460 151 8-8m-3 14 13-3m-19-14 2-9" fill="none" stroke="#b9a36a" strokeWidth="1.5"
+            strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <circle r="4" fill="#173d35" opacity="0" className="motion-reduce:hidden">
+            <animate attributeName="opacity" values="0;1;1;0" dur="1.65s" begin=".15s" />
+            <animateMotion path="M22 0V42H156Q233 42 272 80T377 112C499 112 468 179 326 179H153" dur="1.65s" begin=".15s" />
+          </circle>
+        </svg>
+        <ol role="list" className="flex list-none flex-col gap-3 py-3">
+          {landingSteps.map(({ title }, index) => {
+            const { Icon, position, icon } = journeyStops[index]!;
+            return (
+              <li key={title} className={`flex max-w-[87%] items-center gap-2.5 rounded-xl border px-3 py-2 shadow-soft sm:gap-3 sm:px-4 ${position}`}>
+                <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${icon}`} aria-hidden="true">
+                  <Icon className="size-4" />
+                </span>
+                <span className="text-sm font-semibold leading-tight sm:text-base">{title}</span>
+                {stage === index + 1 && stage !== 3 && <span className="absolute -right-2 -top-5"><JourneyMarker /></span>}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      <div className="ml-[13%] flex flex-wrap items-center gap-3 border-l border-dashed border-gold pb-1 pl-3">
+        {stage === 3 && <JourneyMarker />}
+        <Link to={href} className={buttonClass({ size: "lg", className: "min-h-12" })}>
+          {label} <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 function ProductPreview() {
   return (
@@ -48,7 +105,7 @@ function ProductPreview() {
           <Megaphone className="mt-0.5 h-5 w-5 shrink-0 text-leaf" aria-hidden />
           <div>
             <p className="font-semibold text-forest">Promote this product</p>
-            <p className="mt-1 text-sm text-muted">Prepare an ad that sends customers to your storefront.</p>
+            <p className="mt-1 text-sm text-muted">Run an ad that sends customers to this product.</p>
           </div>
         </div>
       </div>
@@ -67,7 +124,7 @@ export default function LandingPage() {
             <Wordmark />
           </Link>
           <nav aria-label="Main navigation" className="hidden items-center gap-6 text-sm font-medium text-muted md:flex">
-            <a href="#how-it-works" className="inline-flex min-h-11 items-center hover:text-forest">How it works</a>
+            <a href="#how-it-works" className="inline-flex min-h-11 items-center hover:text-forest">Launch journey</a>
             <a href="#campaigns" className="inline-flex min-h-11 items-center hover:text-forest">Campaigns</a>
           </nav>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -80,45 +137,23 @@ export default function LandingPage() {
       </header>
 
       <main id="main">
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:py-24">
-          <div>
-            <h1 className="max-w-[16ch] text-balance text-[clamp(2.55rem,5.4vw,4.45rem)] leading-[1.02] tracking-[-0.035em] text-forest">
-              Run your business online{" "}
+        <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-7 sm:px-6 sm:pb-14 sm:pt-10 md:grid-cols-[1.15fr_0.85fr] lg:gap-14 lg:pb-16 lg:pt-12">
+          <div className="min-w-0">
+            <h1 className="max-w-[17ch] text-balance text-[clamp(2.25rem,5.2vw,4.25rem)] leading-[1.03] tracking-[-0.035em] text-forest">
+              {landingHero.headline}{" "}
               <span className="tulivu-stress-free">
-                <em>stress-free</em><span aria-hidden="true" className="tulivu-hero-glitter"><i /><i /><i /></span>
+                <em>{landingHero.emphasis}</em><span aria-hidden="true" className="tulivu-hero-glitter"><i /><i /><i /></span>
               </span>.
             </h1>
-            <p className="mt-5 max-w-[47ch] text-base leading-7 text-muted sm:text-lg sm:leading-8">
-              Publish a storefront customers can visit, then prepare Meta and Google ad campaigns to bring them there.
+            <p className="mt-4 max-w-[52ch] text-sm leading-6 text-muted sm:text-base sm:leading-7">
+              {landingHero.description}
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2">
-              <Link to={signup} className={buttonClass({ size: "lg", className: "min-h-12" })}>
-                Create your storefront <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-              <a href="#how-it-works" className="inline-flex min-h-11 items-center text-sm font-semibold text-forest underline underline-offset-4">See how it works</a>
-            </div>
-            <p className="mt-4 text-sm text-muted">Start with your business details. You can add a campaign later.</p>
+
+            <LaunchJourney />
+
+
           </div>
           <ProductPreview />
-        </section>
-
-        <section id="how-it-works" className="border-y border-line bg-paper">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16 lg:py-20">
-            <h2 className="max-w-[14ch] text-balance text-4xl leading-tight tracking-tight text-forest sm:text-5xl">
-              From business profile to first campaign.
-            </h2>
-            <ol className="divide-y divide-line border-y border-line">
-              {steps.map((step, index) => (
-                <li key={step.title} className="grid grid-cols-[2rem_1fr] gap-3 py-5 sm:grid-cols-[2.5rem_1fr]">
-                  <span aria-hidden className="font-display text-xl text-leaf">{index + 1}.</span>
-                  <div>
-                    <h3 className="text-lg font-semibold text-forest">{step.title}</h3>
-                    <p className="mt-1 max-w-[54ch] text-sm leading-6 text-muted">{step.description}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
         </section>
 
         <section id="campaigns" className="bg-forest text-ivory">
@@ -147,6 +182,7 @@ export default function LandingPage() {
               </div>
             ))}
           </dl>
+          <a href="/launch-guide/" className="mt-4 inline-block text-sm font-semibold text-forest underline underline-offset-4">Read the storefront and ads launch guide</a>
         </section>
 
         <section className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-4 py-12 sm:px-6 sm:py-16">
