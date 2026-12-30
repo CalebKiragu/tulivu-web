@@ -416,6 +416,12 @@ export const api = {
     payments: { reference: string; amountMinor: number; currency: string; status: string }[];
   }>(`/api/billing?${new URLSearchParams({ country })}`),
   startLivePaymentSmoke: () => jsonRequest<{ checkoutUrl: string }>("POST", "/api/billing/live-smoke", {}),
+  managementInvoices: () => request<{
+    checkoutAvailable: boolean;
+    invoices: { reference: string; month: string; spendCents: number; feeCents: number; status: string | null }[];
+  }>("/api/billing/management-invoices"),
+  payManagementInvoice: (reference: string) =>
+    jsonRequest<{ checkoutUrl: string }>("POST", `/api/billing/management-invoices/${encodeURIComponent(reference)}/checkout`, {}),
   manageWorkspaceSubscription: () => jsonRequest<{ url: string }>("POST", "/api/billing/manage", {}),
   quoteWorkspaceCheckout: (country: string) => jsonRequest<{
     reference: string; expiresAt: string; amountMinor: number; chargeCurrency: "USD"; currency: string; localAmount: number; rateAsOf: string;

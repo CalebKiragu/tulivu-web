@@ -1,3 +1,4 @@
+import { ManagementInvoices } from "@/components/management-invoices";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button, Callout, Field, Select, Skeleton } from "@/components/ui";
@@ -109,6 +110,7 @@ export function WorkspaceBilling() {
           )}
         </>
       )}
+      {account && <ManagementInvoices accountId={account.organizationId} />}
     </section>
   );
 }
