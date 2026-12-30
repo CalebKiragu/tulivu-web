@@ -411,9 +411,11 @@ export const api = {
   workspaceBilling: (country: string) => request<{
     offer: { currency: string; localAmount: number; rateAsOf: string } | null;
     checkoutAvailable: boolean;
+    liveSmokeAvailable?: boolean;
     subscription: { amountMinor: number; status: string; canManage: boolean } | null;
     payments: { reference: string; amountMinor: number; currency: string; status: string }[];
   }>(`/api/billing?${new URLSearchParams({ country })}`),
+  startLivePaymentSmoke: () => jsonRequest<{ checkoutUrl: string }>("POST", "/api/billing/live-smoke", {}),
   manageWorkspaceSubscription: () => jsonRequest<{ url: string }>("POST", "/api/billing/manage", {}),
   quoteWorkspaceCheckout: (country: string) => jsonRequest<{
     reference: string; expiresAt: string; amountMinor: number; chargeCurrency: "USD"; currency: string; localAmount: number; rateAsOf: string;

@@ -33,6 +33,7 @@ export function WorkspaceBilling() {
     mutationFn: api.startWorkspaceCheckout,
     onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
   });
+  const smoke = useMutation({ mutationFn: api.startLivePaymentSmoke, onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl) });
   const manage = useMutation({
     mutationFn: api.manageWorkspaceSubscription,
     onSuccess: ({ url }) => window.location.assign(url),
@@ -66,6 +67,13 @@ export function WorkspaceBilling() {
       {billing.error && <Callout tone="warning">{apiErrorMessage(billing.error)}</Callout>}
       {data && (
         <>
+          {data.liveSmokeAvailable && (
+            <div className="space-y-2 border-b border-line pb-3">
+              <p className="text-sm text-muted">One-time live test. Paystack will charge KES 3 if you complete checkout.</p>
+              <Button disabled={smoke.isPending} onClick={() => smoke.mutate()}>Open KES 3 test checkout</Button>
+              {smoke.error && <Callout tone="warning">{apiErrorMessage(smoke.error)}</Callout>}
+            </div>
+          )}
           {data.offer && <p className="text-lg font-semibold text-forest">About {formatPrice(data.offer.localAmount, data.offer.currency)} / month</p>}
           <p className="text-sm text-muted">Tulivu bills monthly in USD and renews automatically until cancelled. Your payment provider determines the final amount debited in your currency. Meta and Google ad spend is billed separately.</p>
           {data.subscription ? (
