@@ -411,7 +411,7 @@ export type StorefrontPublicationRequest = { businessId: string; revision: numbe
 export const api = {
   workspaceJourney: () => request<{ stage: 0 | 1 | 2 | 3; businessId: string | null }>("/api/workspace/journey", { cache: "no-store" }),
   workspaceBilling: (country: string) => request<{
-    offer: { currency: string; localAmount: number; rateAsOf: string } | null;
+    offer: { currency: string; localAmount: number; rateAsOf: string; rateSource?: "exchange-rate-api" } | null;
     checkoutAvailable: boolean;
     liveSmokeAvailable?: boolean;
     testBasicExpiresAt?: string | null;
@@ -431,7 +431,7 @@ export const api = {
     jsonRequest<{ checkoutUrl: string }>("POST", `/api/billing/management-invoices/${encodeURIComponent(reference)}/checkout`, {}),
   manageWorkspaceSubscription: () => jsonRequest<{ url: string }>("POST", "/api/billing/manage", {}),
   quoteWorkspaceCheckout: (country: string) => jsonRequest<{
-    reference: string; expiresAt: string; amountMinor: number; chargeCurrency: "USD"; currency: string; localAmount: number; rateAsOf: string;
+    reference: string; expiresAt: string; amountMinor: number; chargeCurrency: "USD"; currency: string; localAmount: number; rateAsOf: string; rateSource?: "exchange-rate-api";
   }>("POST", "/api/billing/quote", { country }),
   startWorkspaceCheckout: (reference: string, publication?: StorefrontPublicationRequest) =>
     jsonRequest<{ checkoutUrl: string }>("POST", "/api/billing/checkout", { reference, publication }),

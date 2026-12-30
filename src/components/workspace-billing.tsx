@@ -77,6 +77,10 @@ export function WorkspaceBilling({ publication }: { publication?: StorefrontPubl
             </div>
           )}
           {data.offer && <p className="text-lg font-semibold text-forest">About {formatPrice(data.offer.localAmount, data.offer.currency)} / month</p>}
+          {(data.offer?.rateSource === "exchange-rate-api" || currentQuote?.rateSource === "exchange-rate-api") && (
+            <a className="block text-xs text-muted underline underline-offset-2" href="https://www.exchangerate-api.com"
+              target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a>
+          )}
           <p className="text-sm text-muted">Basic renews monthly in USD until cancelled. {publication ? "Paystack shows your final charge at checkout." : "Your payment provider determines the final amount debited in your currency. Meta and Google ad spend is billed separately."}</p>
           {data.testBasicExpiresAt && <p className="text-sm text-forest">Basic test access through {new Date(data.testBasicExpiresAt).toLocaleDateString()}. This pass does not renew.</p>}
           {data.subscription ? (
