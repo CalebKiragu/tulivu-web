@@ -1,5 +1,6 @@
+import { BusinessWebsiteConnection } from "@/components/business-website";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   Building2,
@@ -29,7 +30,7 @@ import {
 } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { apiErrorMessage } from "@/lib/api";
-import { useBusinesses, useBusiness, useCreateBusiness, useUpdateBusiness } from "@/lib/queries";
+import { useAuth, useBusinesses, useBusiness, useCreateBusiness, useUpdateBusiness } from "@/lib/queries";
 
 type BrandProfile = BusinessInput["brandProfile"];
 
@@ -448,6 +449,11 @@ function BusinessFormModal({
 }
 
 export default function BusinessesPage() {
+  const auth = useAuth();
+  const canConnectWebsite = ["owner", "admin"].includes(auth.data?.auth.role ?? "");
+  const [searchParams] = useSearchParams();
+  const [websiteBusiness, setWebsiteBusiness] = useState(searchParams.get("website"));
+
   const businesses = useBusinesses();
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -539,6 +545,17 @@ export default function BusinessesPage() {
                 <BrandSwatches colors={business.brandColors} />
                 <span className="text-[9px] text-muted">Updated {formatDate(business.updatedAt)}</span>
               </div>
+
+              {canConnectWebsite && (
+                <div className="mt-3">
+                  <Button type="button" variant="secondary" size="sm" aria-expanded={websiteBusiness === business.id}
+                    onClick={() => setWebsiteBusiness((current) => current === business.id ? null : business.id)}>
+                    <Globe2 className="h-3.5 w-3.5" aria-hidden />
+                    {websiteBusiness === business.id ? "Hide website settings" : "Connect website"}
+                  </Button>
+                  {websiteBusiness === business.id && <BusinessWebsiteConnection businessId={business.id} initialUrl={business.websiteUrl} />}
+                </div>
+              )}
 
               <div className="mt-3 flex flex-wrap gap-2">
                 <button

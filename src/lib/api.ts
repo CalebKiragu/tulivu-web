@@ -482,6 +482,14 @@ export const api = {
   }),
   overview: () => request<OverviewApiResponse>("/api/overview"),
 
+  businessWebsite: (id: string) =>
+    request<{ website: BusinessWebsite | null }>(`/api/businesses/${encodeURIComponent(id)}/website`),
+  connectBusinessWebsite: (id: string, url: string) =>
+    jsonRequest<{ website: BusinessWebsite }>("PUT", `/api/businesses/${encodeURIComponent(id)}/website`, { url }),
+  verifyBusinessWebsite: (id: string) =>
+    jsonRequest<{ website: BusinessWebsite }>("POST", `/api/businesses/${encodeURIComponent(id)}/website/verify`, {}),
+  disconnectBusinessWebsite: (id: string) =>
+    request<void>(`/api/businesses/${encodeURIComponent(id)}/website`, { method: "DELETE" }),
   storefront: (businessId: string) => request<StorefrontDraft>(`/api/businesses/${encodeURIComponent(businessId)}/storefront`),
   storefrontEditor: (slug: string) => request<{ businessId: string }>(`/api/storefront-editor/${encodeURIComponent(slug)}`),
   uploadStorefrontMedia: (businessId: string, file: File) => request<{ id: string }>(
@@ -745,4 +753,12 @@ export function apiErrorMessage(error: unknown): string {
   if (error instanceof ApiClientError) return error.message;
   if (error instanceof Error) return error.message;
   return "Something went wrong. Please try again.";
+}
+
+
+export interface BusinessWebsite {
+  url: string;
+  hostname: string;
+  verifiedAt: string | null;
+  record: { name: string; value: string };
 }

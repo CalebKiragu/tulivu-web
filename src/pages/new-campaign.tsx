@@ -96,6 +96,13 @@ export default function NewCampaignPage() {
     enabled: Boolean(selectedBusiness),
     retry: false,
   });
+  const website = useQuery({
+    queryKey: ["business-website", businessId],
+    queryFn: () => api.businessWebsite(businessId),
+    enabled: Boolean(selectedBusiness),
+    retry: false,
+  });
+  const verifiedWebsite = website.data?.website?.verifiedAt ? website.data.website.url : null;
   const liveStorefront = storefront.data?.publishedAt ? storefrontSubdomainUrl(storefront.data.hostnameSlug) : null;
 
   useEffect(() => {
@@ -136,7 +143,7 @@ export default function NewCampaignPage() {
         ? {
             budgetCurrency: business.defaultCurrency as CampaignBriefInput["budgetCurrency"],
             geography: [business.city, business.country].filter(Boolean).join(", ") || current.geography,
-            destinationUrl: business.websiteUrl || current.destinationUrl,
+            destinationUrl: business.websiteUrl,
           }
         : {}),
     }));
@@ -487,7 +494,7 @@ export default function NewCampaignPage() {
                 error={fieldErrors.destinationUrl?.[0]}
                 hint={
                   destinationRequired
-                    ? "Required for this objective. The conversion stage checks syntax and records whether it is reachable."
+                    ? "Required for this objective. Use your published storefront or an HTTPS page on a website you’ve verified."
                     : "Optional for this objective. If supplied, the conversion stage will check it."
                 }
               >
@@ -499,6 +506,18 @@ export default function NewCampaignPage() {
                   placeholder="https://example.co.ke/shop/product"
                 />
               </Field>
+              {verifiedWebsite && (
+                <Button type="button" variant="secondary" size="sm" className="mt-2 mr-2"
+                  onClick={() => update("destinationUrl", verifiedWebsite)}>
+                  Use verified website
+                </Button>
+              )}
+              {selectedBusiness && !website.isPending && !verifiedWebsite && (
+                <p className="mt-2 text-xs text-muted">
+                  Have an existing site? <Link className="font-semibold text-forest underline underline-offset-2"
+                    to={`/app/businesses?website=${encodeURIComponent(businessId)}`}>Verify it in Businesses</Link>.
+                </p>
+              )}
               {liveStorefront && (
                 <Button type="button" variant="secondary" size="sm" className="mt-2"
                   onClick={() => update("destinationUrl", liveStorefront)}>
