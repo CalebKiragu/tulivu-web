@@ -31,12 +31,12 @@ export function landingSearchPlugin(indexable: boolean): Plugin {
       <ol>${landingSteps.map(({ title, description }) => `<li><strong>${escape(title)}</strong> ${escape(description)}</li>`).join("")}</ol>
     </section>
     <p><a href="/auth?mode=register&amp;returnTo=%2Fapp%2Fbusinesses">Get started</a></p>
-    <p><a href="/launch-guide/">Read the storefront and ads launch guide</a></p>
+    <p><a href="/launch-guide.html">Read the storefront and ads launch guide</a></p>
     <section><h2>Frequently asked questions</h2>
       ${landingQuestions.map(({ question, answer }) => `<h3>${escape(question)}</h3><p>${escape(answer)}</p>`).join("")}
     </section>
   </main>`;
-  const guideUrl = new URL("launch-guide/", landingSearch.url).href;
+  const guideUrl = new URL("launch-guide.html", landingSearch.url).href;
   const guideTitle = "Launch an online storefront and your first ads | Tulivu";
   const guideSummary = "A practical guide for shops publishing a storefront and planning their first Meta or Google ad campaign.";
   const guide = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -56,7 +56,7 @@ export function landingSearchPlugin(indexable: boolean): Plugin {
         .replace("<!-- landing-content -->", () => fallback);
     },
     configureServer(server) {
-      server.middlewares.use("/launch-guide", (_request, response) => {
+      server.middlewares.use("/launch-guide.html", (_request, response) => {
         response.setHeader("Content-Type", "text/html; charset=utf-8");
         response.end(guide);
       });
@@ -65,9 +65,9 @@ export function landingSearchPlugin(indexable: boolean): Plugin {
       this.emitFile({ type: "asset", fileName: "robots.txt", source: indexable
         ? `User-agent: *\n${publicCrawlerRules}\nUser-agent: OAI-SearchBot\n${publicCrawlerRules}\nSitemap: https://tulivu.app/sitemap.xml\n`
         : "User-agent: *\nDisallow: /\n" });
-      this.emitFile({ type: "asset", fileName: "launch-guide/index.html", source: guide });
+      this.emitFile({ type: "asset", fileName: "launch-guide.html", source: guide });
       if (indexable) this.emitFile({ type: "asset", fileName: "sitemap.xml",
-        source: '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://tulivu.app/</loc></url><url><loc>https://tulivu.app/launch-guide/</loc></url></urlset>\n' });
+        source: '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://tulivu.app/</loc></url><url><loc>https://tulivu.app/launch-guide.html</loc></url></urlset>\n' });
     },
   };
 }

@@ -182,7 +182,7 @@ export default function LandingPage() {
               </div>
             ))}
           </dl>
-          <a href="/launch-guide/" className="mt-4 inline-block text-sm font-semibold text-forest underline underline-offset-4">Read the storefront and ads launch guide</a>
+          <a href="/launch-guide.html" className="mt-4 inline-block text-sm font-semibold text-forest underline underline-offset-4">Read the storefront and ads launch guide</a>
         </section>
 
         <section className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-4 py-12 sm:px-6 sm:py-16">
