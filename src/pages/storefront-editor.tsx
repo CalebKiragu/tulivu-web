@@ -1,11 +1,12 @@
+import { WorkspaceBilling } from "@/components/workspace-billing";
 import { ContactNumber } from "@/components/storefront-fields";
 import { MediaGrid } from "@/components/storefront-media-grid";
 import { detectedCountry } from "@/lib/countries";
-import { useCallback, useDeferredValue, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
-import { Button, Callout, Field, Input, PageSkeleton, Select, Textarea, buttonClass } from "@/components/ui";
-import { api, apiErrorMessage, apiUrl, type StorefrontContent, type StorefrontDraft, type StorefrontSearch, type StorefrontTheme } from "@/lib/api";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Button, Callout, Field, Input, Modal, PageSkeleton, Select, Textarea, buttonClass } from "@/components/ui";
+import { api, ApiClientError, apiErrorMessage, apiUrl, type StorefrontContent, type StorefrontDraft, type StorefrontSearch, type StorefrontTheme } from "@/lib/api";
 import { storefrontDomain, storefrontUrl } from "@/lib/storefront-host";
 import { useAuth } from "@/lib/queries";
 import { defaultStorefrontTheme, StorefrontView } from "@/pages/storefront";
@@ -115,6 +116,24 @@ export function StorefrontEditor({ businessId: suppliedBusinessId }: { businessI
 
 function Editor({ businessId, initial, country }: { businessId: string; initial: StorefrontDraft; country: string }) {
   const cache = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const reference = params.get("publication");
+  const [checkoutRevision, setCheckoutRevision] = useState<number | null>(null);
+  const [returnDismissed, setReturnDismissed] = useState(false);
+  const [waitingSince] = useState(Date.now);
+  const [pollingExpired, setPollingExpired] = useState(false);
+  useEffect(() => {
+    if (!reference) return;
+    const timer = window.setTimeout(() => setPollingExpired(true), Math.max(0, 120000 - (Date.now() - waitingSince)));
+    return () => window.clearTimeout(timer);
+  }, [reference, waitingSince]);
+  const publication = useQuery({
+    queryKey: ["paid-storefront-publication", reference],
+    queryFn: () => api.paidStorefrontPublication(reference!),
+    enabled: Boolean(reference),
+    retry: false,
+    refetchInterval: (query) => !pollingExpired && query.state.data?.status === "waiting" ? 2500 : false,
+  });
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(initial.draft);
   const [sectionIds, setSectionIds] = useState<string[]>(() => initial.draft.blocks.map(() => crypto.randomUUID()));
@@ -138,17 +157,25 @@ function Editor({ businessId, initial, country }: { businessId: string; initial:
     || searchKeywords.join(",") !== (saved.draft.keywords ?? []).join(",");
   const action = useMutation({
     mutationFn: async (mode: "save" | "publish" | "unpublish" | "reload" | "claim") => {
-      if (mode === "reload") return api.storefront(businessId);
-      if (mode === "claim") return api.claimStorefrontHostname(businessId, saved.revision, hostname);
+      if (mode === "reload") return { row: await api.storefront(businessId) };
+      if (mode === "claim") return { row: await api.claimStorefrontHostname(businessId, saved.revision, hostname) };
       if (mode === "save" || mode === "publish") {
         if (invalidKeywords) {
           throw new Error("Enter up to eight search phrases, each between 2 and 64 characters.");
         }
-        return api.saveStorefront(businessId, saved.revision, { ...draft, keywords: searchKeywords }, mode === "publish");
+        const content = { ...draft, keywords: searchKeywords };
+        try {
+          return { row: await api.saveStorefront(businessId, saved.revision, content, mode === "publish") };
+        } catch (error) {
+          if (mode !== "publish" || !(error instanceof ApiClientError) || error.code !== "subscription_required") throw error;
+          const row = dirty || !saved.revision ? await api.saveStorefront(businessId, saved.revision, content, false) : saved;
+          return { row, needsBasic: true };
+        }
       }
-      return api.setStorefrontPublication(businessId, saved.revision, false);
+      return { row: await api.setStorefrontPublication(businessId, saved.revision, false) };
     },
-    onSuccess: (row, mode) => {
+    onSuccess: ({ row, needsBasic }, mode) => {
+      if (needsBasic) setCheckoutRevision(row.revision);
       const next = { ...row, verified: row.verified ?? saved.verified, search: row.search ?? saved.search };
       setSaved(next);
       if (mode === "reload") {
@@ -164,6 +191,19 @@ function Editor({ businessId, initial, country }: { businessId: string; initial:
       }
     },
   });
+
+  const paidStatus = publication.data?.businessId === businessId ? publication.data.status : undefined;
+  const refreshPublished = action.mutate;
+  useEffect(() => {
+    if (paidStatus === "published") refreshPublished("reload");
+  }, [paidStatus, refreshPublished]);
+
+  function dismissPaymentReturn() {
+    setReturnDismissed(true);
+    const next = new URLSearchParams(params);
+    for (const key of ["publication", "billing", "reference", "trxref"]) next.delete(key);
+    setParams(next, { replace: true });
+  }
 
   const mediaUrl = useCallback((id: string) => apiUrl(`/api/businesses/${businessId}/storefront/media/${id}`), [businessId]);
   const upload = useMutation({
@@ -236,6 +276,36 @@ function Editor({ businessId, initial, country }: { businessId: string; initial:
 
   return (
     <main className="space-y-6">
+      {checkoutRevision !== null && (
+        <Modal open title={saved.publishedAt ? "Activate Basic to publish updates" : "Activate Basic to publish"}
+          description="Your draft is saved. Tulivu will publish it as soon as Paystack confirms your payment and Basic activates."
+          size="sm" onClose={() => setCheckoutRevision(null)}>
+          <WorkspaceBilling publication={{ businessId, revision: checkoutRevision }} />
+        </Modal>
+      )}
+      {reference && !returnDismissed && (
+        <Modal open title={paidStatus === "published" ? "Storefront published" : "Storefront payment"}
+          size="sm" onClose={dismissPaymentReturn}>
+          {paidStatus === "published" ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">Basic is active and your storefront is live.</p>
+              {saved.slug && <Link className={buttonClass()} to={storefrontUrl(saved.slug, saved.hostnameSlug)}
+                target="_blank" rel="noopener">Open storefront</Link>}
+            </div>
+          ) : paidStatus === "draft_changed" ? (
+            <Callout tone="warning">Basic is active. The draft changed during checkout, so your latest edits are saved for you to review and publish.</Callout>
+          ) : publication.isError || (publication.data && !paidStatus) ? (
+            <Callout tone="warning">Tulivu could not load this payment’s publish status. Your draft is saved.</Callout>
+          ) : (
+            <div className="space-y-3" role="status">
+              <p className="text-sm text-muted">{pollingExpired
+                ? "Confirmation is taking longer than usual. Your saved draft will publish when Paystack confirms payment and Basic activates."
+                : "Waiting for Paystack confirmation. Your saved draft will publish automatically."}</p>
+              {pollingExpired && <Button variant="secondary" onClick={() => void publication.refetch()}>Check payment status</Button>}
+            </div>
+          )}
+        </Modal>
+      )}
       <header className="space-y-2">
         <Link to="/app/businesses" className="text-sm underline">Businesses</Link>
         <h1 className="text-3xl font-semibold text-forest">Storefront builder</h1>
@@ -308,7 +378,7 @@ function Editor({ businessId, initial, country }: { businessId: string; initial:
                   Publish storefront changes
                 </Button>
                 <p className="text-xs text-muted" role="status">
-                  {action.isSuccess && action.variables === "publish" && !dirty ? "Published to your storefront." : "Publishes all changes in this draft."}
+                  {action.isSuccess && action.variables === "publish" && !action.data?.needsBasic && !dirty ? "Published to your storefront." : "Publishes all changes in this draft."}
                 </p>
               </div>
             </section>
@@ -387,7 +457,7 @@ function Editor({ businessId, initial, country }: { businessId: string; initial:
               <Button type="submit" disabled={invalidKeywords || (!dirty && saved.revision > 0)}>Save draft</Button>
               <Button type="submit" value="publish" variant="secondary" disabled={invalidKeywords}>{saved.publishedAt ? "Publish updates" : "Publish storefront"}</Button>
               {saved.publishedAt && <Button type="button" variant="secondary" onClick={() => action.mutate("unpublish")}>Unpublish</Button>}
-              <span role="status" className="text-sm text-muted">{action.isPending ? "Working…" : dirty ? "Unsaved changes" : action.isSuccess && action.variables === "publish" ? "Published" : saved.revision ? "Draft saved" : ""}</span>
+              <span role="status" className="text-sm text-muted">{action.isPending ? "Working…" : dirty ? "Unsaved changes" : action.isSuccess && action.variables === "publish" && !action.data?.needsBasic ? "Published" : saved.revision ? "Draft saved" : ""}</span>
             </div>
           </fieldset>
         </form>

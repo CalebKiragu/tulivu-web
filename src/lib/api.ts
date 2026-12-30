@@ -406,6 +406,8 @@ export type MerchantVerificationRow = {
   submittedAt: string;
 };
 
+export type StorefrontPublicationRequest = { businessId: string; revision: number };
+
 export const api = {
   workspaceJourney: () => request<{ stage: 0 | 1 | 2 | 3; businessId: string | null }>("/api/workspace/journey", { cache: "no-store" }),
   workspaceBilling: (country: string) => request<{
@@ -416,7 +418,11 @@ export const api = {
     subscription: { amountMinor: number; status: string; canManage: boolean } | null;
     payments: { reference: string; amountMinor: number; currency: string; status: string }[];
   }>(`/api/billing?${new URLSearchParams({ country })}`),
-  startLivePaymentSmoke: () => jsonRequest<{ checkoutUrl: string }>("POST", "/api/billing/live-smoke", {}),
+  startLivePaymentSmoke: (publication?: StorefrontPublicationRequest) =>
+    jsonRequest<{ checkoutUrl: string }>("POST", "/api/billing/live-smoke", { publication }),
+  paidStorefrontPublication: (reference: string) => request<{
+    businessId: string; status: "waiting" | "published" | "draft_changed"; paymentStatus: string;
+  }>(`/api/billing/storefront-publication/${encodeURIComponent(reference)}`),
   managementInvoices: () => request<{
     checkoutAvailable: boolean;
     invoices: { reference: string; month: string; spendCents: number; feeCents: number; status: string | null }[];
@@ -427,8 +433,8 @@ export const api = {
   quoteWorkspaceCheckout: (country: string) => jsonRequest<{
     reference: string; expiresAt: string; amountMinor: number; chargeCurrency: "USD"; currency: string; localAmount: number; rateAsOf: string;
   }>("POST", "/api/billing/quote", { country }),
-  startWorkspaceCheckout: (reference: string) =>
-    jsonRequest<{ checkoutUrl: string }>("POST", "/api/billing/checkout", { reference }),
+  startWorkspaceCheckout: (reference: string, publication?: StorefrontPublicationRequest) =>
+    jsonRequest<{ checkoutUrl: string }>("POST", "/api/billing/checkout", { reference, publication }),
   changeGoogleDelivery: (campaignId: string, action: "activate" | "pause") =>
     jsonRequest<{ status: "ACTIVE" | "PAUSED" }>("POST", `/api/campaigns/${encodeURIComponent(campaignId)}/google-delivery`,
       action === "activate" ? { action, confirmed: true } : { action }),

@@ -2,7 +2,7 @@ import { ManagementInvoices } from "@/components/management-invoices";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button, Callout, Field, Select, Skeleton } from "@/components/ui";
-import { api, apiErrorMessage } from "@/lib/api";
+import { api, apiErrorMessage, type StorefrontPublicationRequest } from "@/lib/api";
 import { countries, detectedCountry } from "@/lib/countries";
 import { useAuth } from "@/lib/queries";
 
@@ -10,7 +10,7 @@ function formatPrice(amount: number, currency: string) {
   return new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "code" }).format(amount);
 }
 
-export function WorkspaceBilling() {
+export function WorkspaceBilling({ publication }: { publication?: StorefrontPublicationRequest } = {}) {
   const account = useAuth().data?.auth;
   const canManage = account?.role === "owner" || account?.role === "admin";
   const [chosenCountry, setChosenCountry] = useState("");
@@ -18,7 +18,7 @@ export function WorkspaceBilling() {
   const country = chosenCountry || deviceCountry || account?.user.countryCode || "";
   const [now, setNow] = useState(Date.now);
   const params = new URLSearchParams(window.location.search);
-  const returning = params.get("billing") === "return";
+  const returning = !publication && params.get("billing") === "return";
   const returnedReference = params.get("reference") ?? params.get("trxref");
   useEffect(() => {
     if (returning && canManage) document.getElementById("billing")?.scrollIntoView();
@@ -31,10 +31,10 @@ export function WorkspaceBilling() {
   });
   const quote = useMutation({ mutationFn: api.quoteWorkspaceCheckout });
   const checkout = useMutation({
-    mutationFn: api.startWorkspaceCheckout,
+    mutationFn: (reference: string) => api.startWorkspaceCheckout(reference, publication),
     onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
   });
-  const smoke = useMutation({ mutationFn: api.startLivePaymentSmoke, onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl) });
+  const smoke = useMutation({ mutationFn: () => api.startLivePaymentSmoke(publication), onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl) });
   const manage = useMutation({
     mutationFn: api.manageWorkspaceSubscription,
     onSuccess: ({ url }) => window.location.assign(url),
@@ -50,8 +50,9 @@ export function WorkspaceBilling() {
   if (!canManage) return null;
   const data = billing.data;
   return (
-    <section id="billing" aria-labelledby="billing-heading" className="space-y-3 rounded-xl border border-line bg-paper p-5">
-      <h2 id="billing-heading" className="text-xl font-semibold text-forest">Workspace billing</h2>
+    <section id={publication ? undefined : "billing"} aria-label={publication ? "Basic checkout" : "Workspace billing"}
+      className={publication ? "space-y-4" : "space-y-3 rounded-xl border border-line bg-paper p-5"}>
+      {!publication && <h2 className="text-xl font-semibold text-forest">Workspace billing</h2>}
       <div className="max-w-xs">
         <Field label="Pricing country" htmlFor="billing-country">
           <Select id="billing-country" value={country} disabled={checkout.isPending} onChange={(event) => {
@@ -76,7 +77,7 @@ export function WorkspaceBilling() {
             </div>
           )}
           {data.offer && <p className="text-lg font-semibold text-forest">About {formatPrice(data.offer.localAmount, data.offer.currency)} / month</p>}
-          <p className="text-sm text-muted">Tulivu bills monthly in USD and renews automatically until cancelled. Your payment provider determines the final amount debited in your currency. Meta and Google ad spend is billed separately.</p>
+          <p className="text-sm text-muted">Basic renews monthly in USD until cancelled. {publication ? "Paystack shows your final charge at checkout." : "Your payment provider determines the final amount debited in your currency. Meta and Google ad spend is billed separately."}</p>
           {data.testBasicExpiresAt && <p className="text-sm text-forest">Basic test access through {new Date(data.testBasicExpiresAt).toLocaleDateString()}. This pass does not renew.</p>}
           {data.subscription ? (
             <div className="space-y-2">
@@ -84,7 +85,7 @@ export function WorkspaceBilling() {
               {data.subscription.canManage && <Button variant="secondary" disabled={manage.isPending} onClick={() => manage.mutate()}>Manage on Paystack</Button>}
               {manage.error && <Callout tone="warning">{apiErrorMessage(manage.error)}</Callout>}
             </div>
-          ) : !data.checkoutAvailable ? <p className="text-sm text-muted">Checkout or a current local exchange rate is unavailable.</p>
+          ) : !data.checkoutAvailable ? <p className="text-sm text-muted">{publication ? "Monthly checkout is currently unavailable. Your storefront draft is saved." : "Checkout or a current local exchange rate is unavailable."}</p>
             : currentQuote && quoteSeconds > 0 ? (
               <div className="space-y-2 border-t border-line pt-3">
                 <p className="text-sm font-semibold text-forest">{formatPrice(currentQuote.amountMinor / 100, currentQuote.chargeCurrency)}
@@ -98,7 +99,7 @@ export function WorkspaceBilling() {
               {quote.isPending ? "Getting quote…" : currentQuote ? "Refresh expired quote" : "Get payment quote"}
             </Button>}
           {(checkout.error || quote.error) && <Callout tone="warning">{apiErrorMessage(checkout.error ?? quote.error)}</Callout>}
-          {data.payments.length > 0 && (
+          {!publication && data.payments.length > 0 && (
             <>
               <h3 className="pt-2 text-base font-semibold text-forest">Recent payments</h3>
               <ul className="divide-y divide-line border-y border-line">
@@ -111,7 +112,7 @@ export function WorkspaceBilling() {
           )}
         </>
       )}
-      {account && <ManagementInvoices accountId={account.organizationId} />}
+      {!publication && account && <ManagementInvoices accountId={account.organizationId} />}
     </section>
   );
 }
