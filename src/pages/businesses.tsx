@@ -11,7 +11,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { CURRENCIES, formatDate, initials, type BusinessInput } from "@tulivu/shared";
+import { CURRENCIES, businessInputSchema, formatDate, initials, type BusinessInput } from "@tulivu/shared";
 import { PageHeader } from "@/components/page-header";
 import {
   Badge,
@@ -29,7 +29,7 @@ import {
   buttonClass,
 } from "@/components/ui";
 import { useToast } from "@/components/toast";
-import { apiErrorMessage } from "@/lib/api";
+import { ApiClientError, apiErrorMessage } from "@/lib/api";
 import { useAuth, useBusinesses, useBusiness, useCreateBusiness, useUpdateBusiness } from "@/lib/queries";
 
 type BrandProfile = BusinessInput["brandProfile"];
@@ -82,11 +82,43 @@ function toLines(values: string[]): string {
 }
 
 function fromLines(value: string): string[] {
-  return value
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+  return value.split("\n");
 }
+
+function cleanLines(values: string[]) {
+  return values.map((line) => line.trim()).filter(Boolean);
+}
+
+function websiteInput(value: string) {
+  const trimmed = value.trim();
+  return /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*(?::\d+)?(?:[/?#]|$)/i.test(trimmed)
+    ? `https://${trimmed}`
+    : trimmed;
+}
+
+function prepareBusinessInput(form: BusinessInput) {
+  const brand = form.brandProfile;
+  return businessInputSchema.safeParse({
+    ...form,
+    websiteUrl: websiteInput(form.websiteUrl),
+    socialUrls: cleanLines(form.socialUrls).map(websiteInput),
+    brandProfile: {
+      ...brand,
+      logoUrl: websiteInput(brand.logoUrl),
+      approvedCtas: cleanLines(brand.approvedCtas),
+      usps: cleanLines(brand.usps),
+      bannedClaims: cleanLines(brand.bannedClaims),
+      competitors: cleanLines(brand.competitors),
+    },
+  });
+}
+
+const fieldLabels: Record<string, string> = {
+  name: "Business name", industry: "Industry", description: "Business description",
+  websiteUrl: "Website", defaultCurrency: "Default currency", country: "Country",
+  city: "City", socialUrls: "Social profiles", targetCustomers: "Target customers",
+  brandProfile: "Brand profile",
+};
 
 function BusinessFormModal({
   open,
@@ -102,11 +134,13 @@ function BusinessFormModal({
   const updateMutation = useUpdateBusiness();
   const [form, setForm] = useState<BusinessInput>(emptyBusiness);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const { push } = useToast();
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setFieldErrors({});
     if (!businessId) {
       setForm(emptyBusiness);
       return;
@@ -124,9 +158,11 @@ function BusinessFormModal({
 
   function update<K extends keyof BusinessInput>(key: K, value: BusinessInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+    setFieldErrors((current) => ({ ...current, [key]: "" }));
   }
 
   function updateBrand<K extends keyof BrandProfile>(key: K, value: BrandProfile[K]) {
+    setFieldErrors((current) => ({ ...current, [`brandProfile.${key}`]: "" }));
     setForm((current) => ({
       ...current,
       brandProfile: { ...current.brandProfile, [key]: value },
@@ -136,17 +172,37 @@ function BusinessFormModal({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    setFieldErrors({});
+    const validated = prepareBusinessInput(form);
+    if (!validated.success) {
+      const errors: Record<string, string> = {};
+      for (const issue of validated.error.issues) {
+        const [section, item] = issue.path;
+        const key = section === "brandProfile" && typeof item === "string" ? `${section}.${item}` : String(section);
+        errors[key] ??= issue.message;
+      }
+      setFieldErrors(errors);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>("#business-form [aria-invalid=true]")?.focus());
+      return;
+    }
     try {
       if (businessId) {
-        await updateMutation.mutateAsync({ businessId, input: form });
+        await updateMutation.mutateAsync({ businessId, input: validated.data });
         push({ title: "Business profile updated", tone: "success" });
       } else {
-        await createMutation.mutateAsync(form);
+        await createMutation.mutateAsync(validated.data);
         push({ title: "Business profile created", description: "You can use it for a campaign now.", tone: "success" });
       }
       onClose();
     } catch (caught) {
-      setError(apiErrorMessage(caught));
+      if (caught instanceof ApiClientError && caught.code === "validation_error") {
+        const details = caught.details as { fieldErrors?: Record<string, string[]>; formErrors?: string[] } | undefined;
+        const messages = Object.entries(details?.fieldErrors ?? {}).flatMap(([key, errors]) =>
+          Object.hasOwn(fieldLabels, key) ? errors.map((message) => `${fieldLabels[key]} — ${message}`) : errors);
+        setError([...messages, ...(details?.formErrors ?? [])].join(" ") || "Review the business details and try again.");
+      } else {
+        setError(apiErrorMessage(caught));
+      }
     }
   }
 
@@ -176,7 +232,7 @@ function BusinessFormModal({
           <Spinner label="Loading profile" />
         </div>
       ) : (
-        <form id="business-form" onSubmit={submit} className="space-y-7">
+        <form id="business-form" onSubmit={submit} noValidate className="space-y-7">
           {error ? (
             <Callout tone="danger" title="Could not save this profile">
               {error}
@@ -189,18 +245,20 @@ function BusinessFormModal({
               <h3 className="mt-1 text-lg text-forest">Who the business is</h3>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Business name" htmlFor="business-name">
+              <Field label="Business name" htmlFor="business-name" error={fieldErrors["name"]}>
                 <Input
                   id="business-name"
+                  aria-invalid={Boolean(fieldErrors["name"])}
                   value={form.name}
                   onChange={(event) => update("name", event.target.value)}
                   placeholder="Mkono Skincare"
                   required
                 />
               </Field>
-              <Field label="Industry" htmlFor="business-industry">
+              <Field label="Industry" htmlFor="business-industry" error={fieldErrors["industry"]}>
                 <Input
                   id="business-industry"
+                  aria-invalid={Boolean(fieldErrors["industry"])}
                   value={form.industry}
                   onChange={(event) => update("industry", event.target.value)}
                   placeholder="Beauty & personal care"
@@ -210,11 +268,12 @@ function BusinessFormModal({
             </div>
             <Field
               label="Business description"
-              htmlFor="business-description"
+              htmlFor="business-description" error={fieldErrors["description"]}
               hint="Plain facts about what it does, how it is made, and what makes it different. At least 20 characters."
             >
               <Textarea
                 id="business-description"
+                aria-invalid={Boolean(fieldErrors["description"])}
                 value={form.description}
                 onChange={(event) => update("description", event.target.value)}
                 rows={4}
@@ -223,18 +282,20 @@ function BusinessFormModal({
               />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Website" htmlFor="business-website" optional hint="Include https://">
+              <Field label="Website" htmlFor="business-website" error={fieldErrors["websiteUrl"]} optional hint="Enter a full URL or a domain, such as example.co.ke.">
                 <Input
                   id="business-website"
+                  aria-invalid={Boolean(fieldErrors["websiteUrl"])}
                   type="url"
                   value={form.websiteUrl}
                   onChange={(event) => update("websiteUrl", event.target.value)}
                   placeholder="https://example.co.ke"
                 />
               </Field>
-              <Field label="Default currency" htmlFor="business-currency">
+              <Field label="Default currency" htmlFor="business-currency" error={fieldErrors["defaultCurrency"]}>
                 <Select
                   id="business-currency"
+                  aria-invalid={Boolean(fieldErrors["defaultCurrency"])}
                   value={form.defaultCurrency}
                   onChange={(event) => update("defaultCurrency", event.target.value as BusinessInput["defaultCurrency"])}
                 >
@@ -247,25 +308,28 @@ function BusinessFormModal({
               </Field>
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Country" htmlFor="business-country">
+              <Field label="Country" htmlFor="business-country" error={fieldErrors["country"]}>
                 <Input
                   id="business-country"
+                  aria-invalid={Boolean(fieldErrors["country"])}
                   value={form.country}
                   onChange={(event) => update("country", event.target.value)}
                   required
                 />
               </Field>
-              <Field label="City" htmlFor="business-city" optional>
+              <Field label="City" htmlFor="business-city" error={fieldErrors["city"]} optional>
                 <Input
                   id="business-city"
+                  aria-invalid={Boolean(fieldErrors["city"])}
                   value={form.city}
                   onChange={(event) => update("city", event.target.value)}
                   placeholder="Nairobi"
                 />
               </Field>
-              <Field label="Social profiles" htmlFor="business-social" optional hint="One URL per line.">
+              <Field label="Social profiles" htmlFor="business-social" error={fieldErrors["socialUrls"]} optional hint="One URL per line.">
                 <Textarea
                   id="business-social"
+                  aria-invalid={Boolean(fieldErrors["socialUrls"])}
                   rows={2}
                   value={toLines(form.socialUrls)}
                   onChange={(event) => update("socialUrls", fromLines(event.target.value))}
@@ -283,11 +347,12 @@ function BusinessFormModal({
               </div>
               <Field
                 label="Target customers"
-                htmlFor="business-customers"
+                htmlFor="business-customers" error={fieldErrors["targetCustomers"]}
                 hint="Be specific about needs, habits and context. At least 10 characters."
               >
                 <Textarea
                   id="business-customers"
+                  aria-invalid={Boolean(fieldErrors["targetCustomers"])}
                   value={form.targetCustomers}
                   onChange={(event) => update("targetCustomers", event.target.value)}
                   rows={4}
@@ -310,18 +375,20 @@ function BusinessFormModal({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Voice" htmlFor="business-voice" optional>
+                <Field label="Voice" htmlFor="business-voice" error={fieldErrors["brandProfile.voice"]} optional>
                   <Textarea
                     id="business-voice"
+                    aria-invalid={Boolean(fieldErrors["brandProfile.voice"])}
                     rows={3}
                     value={form.brandProfile.voice}
                     onChange={(event) => updateBrand("voice", event.target.value)}
                     placeholder="Calm, specific, quietly confident…"
                   />
                 </Field>
-                <Field label="Tone" htmlFor="business-tone" optional>
+                <Field label="Tone" htmlFor="business-tone" error={fieldErrors["brandProfile.tone"]} optional>
                   <Textarea
                     id="business-tone"
+                    aria-invalid={Boolean(fieldErrors["brandProfile.tone"])}
                     rows={3}
                     value={form.brandProfile.tone}
                     onChange={(event) => updateBrand("tone", event.target.value)}
@@ -330,7 +397,7 @@ function BusinessFormModal({
                 </Field>
               </div>
 
-              <Field label="Brand colours" hint="Up to six six-digit hex colours. The first three guide templates.">
+              <Field label="Brand colours" error={fieldErrors["brandProfile.colors"]} hint="Up to six six-digit hex colours. The first three guide templates.">
                 <div className="flex flex-wrap items-center gap-2">
                   {form.brandProfile.colors.map((color, index) => (
                     <div key={`${index}-${color}`} className="flex items-center gap-1 rounded-lg border border-line bg-[#fffdf8] p-1">
@@ -372,18 +439,20 @@ function BusinessFormModal({
               </Field>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Logo URL" htmlFor="business-logo" optional hint="Used for reference. No logo is invented.">
+                <Field label="Logo URL" htmlFor="business-logo" error={fieldErrors["brandProfile.logoUrl"]} optional hint="Used for reference. No logo is invented.">
                   <Input
                     id="business-logo"
+                    aria-invalid={Boolean(fieldErrors["brandProfile.logoUrl"])}
                     type="url"
                     value={form.brandProfile.logoUrl}
                     onChange={(event) => updateBrand("logoUrl", event.target.value)}
                     placeholder="https://…/logo.svg"
                   />
                 </Field>
-                <Field label="Approved CTAs" htmlFor="business-ctas" optional hint="One per line.">
+                <Field label="Approved CTAs" htmlFor="business-ctas" error={fieldErrors["brandProfile.approvedCtas"]} optional hint="One per line.">
                   <Textarea
                     id="business-ctas"
+                    aria-invalid={Boolean(fieldErrors["brandProfile.approvedCtas"])}
                     rows={2}
                     value={toLines(form.brandProfile.approvedCtas)}
                     onChange={(event) => updateBrand("approvedCtas", fromLines(event.target.value))}
@@ -393,17 +462,19 @@ function BusinessFormModal({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Unique selling points" htmlFor="business-usps" optional hint="One per line. Only supplied truths.">
+                <Field label="Unique selling points" htmlFor="business-usps" error={fieldErrors["brandProfile.usps"]} optional hint="One per line. Only supplied truths.">
                   <Textarea
                     id="business-usps"
+                    aria-invalid={Boolean(fieldErrors["brandProfile.usps"])}
                     rows={4}
                     value={toLines(form.brandProfile.usps)}
                     onChange={(event) => updateBrand("usps", fromLines(event.target.value))}
                   />
                 </Field>
-                <Field label="Banned claims" htmlFor="business-banned" optional hint="One per line. Copy must not use these.">
+                <Field label="Banned claims" htmlFor="business-banned" error={fieldErrors["brandProfile.bannedClaims"]} optional hint="One per line. Copy must not use these.">
                   <Textarea
                     id="business-banned"
+                    aria-invalid={Boolean(fieldErrors["brandProfile.bannedClaims"])}
                     rows={4}
                     value={toLines(form.brandProfile.bannedClaims)}
                     onChange={(event) => updateBrand("bannedClaims", fromLines(event.target.value))}
@@ -412,17 +483,19 @@ function BusinessFormModal({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Competitors" htmlFor="business-competitors" optional hint="One per line.">
+                <Field label="Competitors" htmlFor="business-competitors" error={fieldErrors["brandProfile.competitors"]} optional hint="One per line.">
                   <Textarea
                     id="business-competitors"
+                    aria-invalid={Boolean(fieldErrors["brandProfile.competitors"])}
                     rows={3}
                     value={toLines(form.brandProfile.competitors)}
                     onChange={(event) => updateBrand("competitors", fromLines(event.target.value))}
                   />
                 </Field>
-                <Field label="Brand goals" htmlFor="business-goals" optional>
+                <Field label="Brand goals" htmlFor="business-goals" error={fieldErrors["brandProfile.goals"]} optional>
                   <Textarea
                     id="business-goals"
+                    aria-invalid={Boolean(fieldErrors["brandProfile.goals"])}
                     rows={3}
                     value={form.brandProfile.goals}
                     onChange={(event) => updateBrand("goals", event.target.value)}
@@ -431,9 +504,10 @@ function BusinessFormModal({
                 </Field>
               </div>
 
-              <Field label="Existing materials" htmlFor="business-materials" optional>
+              <Field label="Existing materials" htmlFor="business-materials" error={fieldErrors["brandProfile.existingMaterials"]} optional>
                 <Textarea
                   id="business-materials"
+                  aria-invalid={Boolean(fieldErrors["brandProfile.existingMaterials"])}
                   rows={2}
                   value={form.brandProfile.existingMaterials}
                   onChange={(event) => updateBrand("existingMaterials", event.target.value)}
