@@ -70,13 +70,14 @@ export function WorkspaceBilling() {
         <>
           {data.liveSmokeAvailable && (
             <div className="space-y-2 border-b border-line pb-3">
-              <p className="text-sm text-muted">One-time live test. Paystack will charge KES 3 if you complete checkout.</p>
+              <p className="text-sm text-muted">Pay KES 3 once to activate Basic for 30 days.</p>
               <Button disabled={smoke.isPending} onClick={() => smoke.mutate()}>Open KES 3 test checkout</Button>
               {smoke.error && <Callout tone="warning">{apiErrorMessage(smoke.error)}</Callout>}
             </div>
           )}
           {data.offer && <p className="text-lg font-semibold text-forest">About {formatPrice(data.offer.localAmount, data.offer.currency)} / month</p>}
           <p className="text-sm text-muted">Tulivu bills monthly in USD and renews automatically until cancelled. Your payment provider determines the final amount debited in your currency. Meta and Google ad spend is billed separately.</p>
+          {data.testBasicExpiresAt && <p className="text-sm text-forest">Basic test access through {new Date(data.testBasicExpiresAt).toLocaleDateString()}. This pass does not renew.</p>}
           {data.subscription ? (
             <div className="space-y-2">
               <p className="text-sm text-forest">Subscription · {data.subscription.status.replaceAll("_", " ")} · {formatPrice(data.subscription.amountMinor / 100, "USD")} / month</p>

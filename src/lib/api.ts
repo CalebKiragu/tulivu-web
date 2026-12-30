@@ -412,6 +412,7 @@ export const api = {
     offer: { currency: string; localAmount: number; rateAsOf: string } | null;
     checkoutAvailable: boolean;
     liveSmokeAvailable?: boolean;
+    testBasicExpiresAt?: string | null;
     subscription: { amountMinor: number; status: string; canManage: boolean } | null;
     payments: { reference: string; amountMinor: number; currency: string; status: string }[];
   }>(`/api/billing?${new URLSearchParams({ country })}`),
