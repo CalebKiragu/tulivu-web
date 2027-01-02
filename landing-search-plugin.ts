@@ -1,5 +1,5 @@
 import type { Plugin } from "vite";
-import { landingHero, landingQuestions, landingSearch, landingSteps } from "./src/lib/landing-search";
+import { landingQuestions, landingSearch, landingSteps } from "./src/lib/landing-search";
 
 const publicCrawlerRules = "Disallow: /api/\nDisallow: /app/\nDisallow: /auth\nDisallow: /admin\n";
 
@@ -25,17 +25,6 @@ export function landingSearchPlugin(indexable: boolean): Plugin {
       ],
     }).replaceAll("<", "\\u003c")}</script>`,
   ].join("\n");
-  const fallback = `<main class="mx-auto max-w-4xl px-6 py-12">
-    <h1>${escape(landingHero.headline)} <em>${escape(landingHero.emphasis)}</em>.</h1><p>${escape(landingHero.description)}</p>
-    <section aria-label="Your launch journey">
-      <ol>${landingSteps.map(({ title, description }) => `<li><strong>${escape(title)}</strong> ${escape(description)}</li>`).join("")}</ol>
-    </section>
-    <p><a href="/auth?mode=register&amp;returnTo=%2Fapp%2Fbusinesses">Get started</a></p>
-    <p><a href="/launch-guide.html">Read the storefront and ads launch guide</a></p>
-    <section><h2>Frequently asked questions</h2>
-      ${landingQuestions.map(({ question, answer }) => `<h3>${escape(question)}</h3><p>${escape(answer)}</p>`).join("")}
-    </section>
-  </main>`;
   const guideUrl = new URL("launch-guide.html", landingSearch.url).href;
   const guideTitle = "Launch an online storefront and your first ads | Tulivu";
   const guideSummary = "A practical guide for shops publishing a storefront and planning their first Meta or Google ad campaign.";
@@ -52,8 +41,7 @@ export function landingSearchPlugin(indexable: boolean): Plugin {
   return {
     name: "tulivu-landing-search",
     transformIndexHtml(html) {
-      return html.replace("<!-- landing-search-head -->", `<!-- search-head-start -->${metadata}<!-- search-head-end -->`)
-        .replace("<!-- landing-content -->", () => fallback);
+      return html.replace("<!-- landing-search-head -->", `<!-- search-head-start -->${metadata}<!-- search-head-end -->`);
     },
     configureServer(server) {
       server.middlewares.use("/launch-guide.html", (_request, response) => {

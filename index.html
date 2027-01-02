@@ -6,6 +6,14 @@
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <meta name="theme-color" content="#173D35" />
     <meta name="facebook-domain-verification" content="fn3kbxpeylb4fzwd1hzu5fl1xfw9fp" />
+    <style>
+      .startup-shell { min-height: 100svh; display: grid; align-content: center; justify-items: center; gap: 1.25rem; background: #f5f1e7; }
+      .startup-mark { display: grid; width: 3rem; height: 3rem; place-items: center; border-radius: 1rem; background: #173d35; color: #fff; font: 600 1.75rem/1 Georgia, serif; }
+      .startup-line { width: min(14rem, 48vw); height: .45rem; overflow: hidden; border-radius: 999px; background: #e8e2d5; }
+      .startup-line::after { display: block; width: 45%; height: 100%; border-radius: inherit; background: #8ba99f; content: ""; animation: tulivu-startup 1.1s ease-in-out infinite alternate; }
+      @keyframes tulivu-startup { from { transform: translateX(-10%); } to { transform: translateX(135%); } }
+      @media (prefers-reduced-motion: reduce) { .startup-line::after { animation: none; width: 70%; } }
+    </style>
     <!-- landing-search-head -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,7 +23,13 @@
     />
   </head>
   <body>
-    <div id="root"><!-- root-content-start --><!-- landing-content --><!-- root-content-end --></div>
+    <div id="root">
+      <div class="startup-shell" role="status" aria-label="Loading Tulivu">
+        <span class="startup-mark" aria-hidden="true">t</span>
+        <span class="startup-line" aria-hidden="true"></span>
+      </div>
+      <noscript><main><h1>Grow your business on autopilot</h1><p>Tulivu helps businesses build storefronts and manage advertising campaigns.</p></main></noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
